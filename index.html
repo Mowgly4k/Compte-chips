@@ -176,6 +176,7 @@
   <div id="lockErr"></div>
   <button class="btn" id="lockBtn">Continuer</button>
   <button class="btn secondary" id="lockConfirmBtn" style="display:none">Valider le code</button>
+  <button class="btn secondary" id="fidBtn" style="display:none">🔓 Déverrouiller avec Face ID</button>
 </div>
 
 <!-- ============ APPLICATION ============ -->
@@ -254,6 +255,7 @@
       <label class="flabel">Devise par défaut (nouveaux mouvements et anciennes données)</label>
       <input class="field" id="setUnit" maxlength="20" placeholder="chips">
       <button class="btn secondary" id="saveUnitBtn" style="margin-bottom:10px">Enregistrer le nom</button>
+      <button class="btn secondary" id="faceIdBtn" style="margin-bottom:10px">Activer Face ID</button>
       <button class="btn secondary" id="changeCodeBtn" style="margin-bottom:10px">Changer le code</button>
       <button class="btn secondary" id="exportBtn" style="margin-bottom:10px">Exporter une sauvegarde chiffrée</button>
       <button class="btn secondary" id="importBtn" style="margin-bottom:10px">Importer une sauvegarde</button>
@@ -275,6 +277,7 @@
 
 /* ================= État ================= */
 let KEY = null;              // clé AES en mémoire uniquement
+let CODE = null;             // code en mémoire pendant la session (pour activer Face ID)
 let DATA = null;             // données déchiffrées
 const LS_SALT = "cc_salt", LS_AUTH = "cc_auth", LS_BLOB = "cc_blob";
 const $ = (id) => document.getElementById(id);
@@ -348,6 +351,7 @@ async function initLock() {
     $("lockDesc").textContent = "Entrez votre code pour accéder à vos comptes.";
     $("lockBtn").textContent = "Déverrouiller";
   }
+  $("fidBtn").style.display = fidCreds().length ? "" : "none";
   $("codeInput").value = "";
   setTimeout(() => $("codeInput").focus(), 100);
 }
@@ -363,6 +367,7 @@ async function unlock(code) {
     if (!DATA) DATA = emptyData();
     normalizeData();
     KEY = key;
+    CODE = code;
     return true;
   } catch {
     return false;
@@ -376,12 +381,13 @@ async function createCode(code) {
   localStorage.setItem(LS_AUTH, await aesEncrypt(key, "ok"));
   DATA = emptyData();
   KEY = key;
+  CODE = code;
   await persist();
   return true;
 }
 
 function lock() {
-  KEY = null; DATA = null; pendingCode = null;
+  KEY = null; DATA = null; CODE = null; pendingCode = null;
   document.body.classList.remove("ready");
   initLock();
 }
@@ -661,6 +667,7 @@ function renderSettingsTotals() {
   const to = DATA.entries.filter((e) => e.kind === "owedto" && !e.paid).reduce((s, e) => s + remaining(e), 0);
   const chips = DATA.chips.reduce((s, c) => s + c.delta, 0);
   $("setUnit").value = DATA.settings.unit;
+  $("faceIdBtn").textContent = fidCreds().length ? "Désactiver Face ID" : "Activer Face ID";
   $("settingsMsg").textContent =
     "Je dois " + fmt(by, 2) + " € · On me doit " + fmt(to, 2) + " € · " + cap(U()) + " : " + fmt(chips, 0) +
     " · Dernier enregistrement : " + (localStorage.getItem(LS_SALT) ? dateFR(nowISO()) : "—");
@@ -878,6 +885,112 @@ function computeCalc() {
   $(id).addEventListener("change", () => persist());
 });
 
+/* ================= Face ID (passkey + PRF) ================= */
+const FID_SALT = enc.encode("comptes-chips-faceid");
+
+function b64url(buf) {
+  return btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+}
+function unb64url(s) {
+  let t = s.replace(/-/g, "+").replace(/_/g, "/");
+  while (t.length % 4) t += "=";
+  return unb64(t);
+}
+function fidStore() {
+  try { return JSON.parse(localStorage.getItem("cc_fid") || '{"creds":[]}'); } catch { return { creds: [] }; }
+}
+function fidSave(st) { localStorage.setItem("cc_fid", JSON.stringify(st)); }
+function fidCreds() { return fidStore().creds; }
+
+async function prfKeyFrom(assertion) {
+  const ext = assertion.getClientExtensionResults ? assertion.getClientExtensionResults() : (assertion.extensions || {});
+  const first = ext && ext.prf && ext.prf.results && ext.prf.results.first;
+  if (!first) return null;
+  return crypto.subtle.importKey("raw", first, "AES-GCM", false, ["encrypt", "decrypt"]);
+}
+
+async function enableFaceID() {
+  if (!window.PublicKeyCredential) return alert("Face ID web non disponible sur ce navigateur (iOS 18+ / Safari requis).");
+  if (!CODE) return alert("Déverrouillez d'abord avec votre code, puis réessayez.");
+  try {
+    const cred = await navigator.credentials.create({
+      publicKey: {
+        challenge: crypto.getRandomValues(new Uint8Array(32)),
+        rp: { id: location.hostname, name: "Comptes & Chips" },
+        user: { id: crypto.getRandomValues(new Uint8Array(16)), name: "local", displayName: "Déverrouillage local" },
+        pubKeyCredParams: [{ type: "public-key", alg: -7 }, { type: "public-key", alg: -257 }],
+        authenticatorSelection: { authenticatorAttachment: "platform", userVerification: "required", residentKey: "discouraged" },
+        extensions: { prf: {} },
+        timeout: 60000,
+      },
+    });
+    const assertion = await navigator.credentials.get({
+      publicKey: {
+        challenge: crypto.getRandomValues(new Uint8Array(32)),
+        allowCredentials: [{ id: cred.rawId, type: "public-key" }],
+        userVerification: "required",
+        extensions: { prf: { eval: { firstSalt: FID_SALT } } },
+        timeout: 60000,
+      },
+    });
+    const key = await prfKeyFrom(assertion);
+    if (!key) return alert("Ce navigateur ne gère pas le déverrouillage biométrique chiffré (PRF). iOS 18+ requis.");
+    const st = fidStore();
+    const id = b64url(cred.rawId);
+    st.creds = st.creds.filter((c) => c.id !== id);
+    st.creds.push({ id, blob: await aesEncrypt(key, CODE) });
+    fidSave(st);
+    renderSettingsTotals();
+    $("settingsMsg").textContent = "Face ID activé ✔ (visible au prochain verrouillage)";
+  } catch (e) {
+    alert("Impossible d'activer Face ID ici (" + ((e && e.name) || "erreur") + ").\nConditions : Safari ou l'app installée, iOS 18+, iCloud Keychain activé.");
+  }
+}
+
+async function unlockWithFaceID() {
+  try {
+    const st = fidStore();
+    if (!st.creds.length) return;
+    const assertion = await navigator.credentials.get({
+      publicKey: {
+        challenge: crypto.getRandomValues(new Uint8Array(32)),
+        allowCredentials: st.creds.map((c) => ({ id: unb64url(c.id), type: "public-key" })),
+        userVerification: "required",
+        extensions: { prf: { eval: { firstSalt: FID_SALT } } },
+        timeout: 60000,
+      },
+    });
+    const key = await prfKeyFrom(assertion);
+    if (!key) return alert("Déverrouillage biométrique chiffré indisponible sur ce navigateur (iOS 18+ requis).");
+    const id = b64url(assertion.rawId);
+    for (const c of st.creds) {
+      if (c.id !== id) continue;
+      const code = await aesDecrypt(key, c.blob);
+      if (await unlock(code)) {
+        document.body.classList.add("ready");
+        renderAll();
+        return;
+      }
+    }
+    $("lockErr").textContent = "Face ID validé mais clé biométrique invalide — utilisez votre code.";
+  } catch (e) {
+    if (e && e.name === "NotAllowedError") return;
+    $("lockErr").textContent = "Face ID indisponible : " + ((e && e.name) || "erreur") + ".";
+  }
+}
+
+$("fidBtn").addEventListener("click", unlockWithFaceID);
+$("faceIdBtn").addEventListener("click", async () => {
+  if (fidCreds().length) {
+    if (!confirm("Désactiver le déverrouillage Face ID ?")) return;
+    fidSave({ creds: [] });
+    renderSettingsTotals();
+    $("settingsMsg").textContent = "Face ID désactivé ✔";
+    return;
+  }
+  await enableFaceID();
+});
+
 /* ================= Réglages ================= */
 $("changeCodeBtn").addEventListener("click", () => {
   openModal(
@@ -896,6 +1009,7 @@ $("changeCodeBtn").addEventListener("click", () => {
     localStorage.setItem(LS_SALT, b64(salt));
     localStorage.setItem(LS_AUTH, await aesEncrypt(key, "ok"));
     KEY = key;
+    CODE = nc;
     await persist();
     closeModal();
     $("settingsMsg").textContent = "Code modifié ✔";
@@ -944,7 +1058,7 @@ $("importBtn").addEventListener("click", () => {
 
 $("wipeBtn").addEventListener("click", () => {
   if (!confirm("Effacer TOUTES les données de cet appareil ? Cette action est irréversible.")) return;
-  localStorage.removeItem(LS_SALT); localStorage.removeItem(LS_AUTH); localStorage.removeItem(LS_BLOB);
+  localStorage.removeItem(LS_SALT); localStorage.removeItem(LS_AUTH); localStorage.removeItem(LS_BLOB); localStorage.removeItem("cc_fid");
   lock();
 });
 

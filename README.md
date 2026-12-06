@@ -7,6 +7,10 @@ Application **100 % locale et chiffrée** pour suivre :
 - 💶 les **remboursements** : par personne, combien j'ai rendu et combien on m'a rendu (partiel ou total).
 - 📊 un onglet **Bilan** : graphique des 6 derniers mois (récupérés / écoulés), argent reçu ce mois-ci,
   et calculateur de **bénéfice réel** (prix d'acquisition, prix de revente, % de frais à déduire).
+- 🔓 **Face ID / Touch ID** (optionnel) : dans Réglages, « Activer Face ID » crée une clé
+  d'accès protégée par la biométrie ; un bouton « Déverrouiller avec Face ID » apparaît
+  alors sur l'écran de verrouillage. Le code reste toujours la solution de secours.
+  Requis : iOS 18+, Safari ou l'app installée, iCloud Keychain activé.
 - ✏️ les **devises sont multiples** : chaque mouvement porte une personne et une devise
   (jetons, tickets…). Soldes par personne et par devise, filtre par personne, et un
   filtre de devise dans le Bilan. Le nom par défaut reste modifiable dans Réglages.
