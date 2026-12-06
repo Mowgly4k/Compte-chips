@@ -7,7 +7,9 @@ Application **100 % locale et chiffrée** pour suivre :
 - 💶 les **remboursements** : par personne, combien j'ai rendu et combien on m'a rendu (partiel ou total).
 - 📊 un onglet **Bilan** : graphique des 6 derniers mois (récupérés / écoulés), argent reçu ce mois-ci,
   et calculateur de **bénéfice réel** (prix d'acquisition, prix de revente, % de frais à déduire).
-- ✏️ le mot « chips » est **renommable** dans Réglages (jetons, cartes, etc.).
+- ✏️ les **devises sont multiples** : chaque mouvement porte une personne et une devise
+  (jetons, tickets…). Soldes par personne et par devise, filtre par personne, et un
+  filtre de devise dans le Bilan. Le nom par défaut reste modifiable dans Réglages.
 
 Aucune donnée ne quitte l'appareil : tout est chiffré en **AES-256-GCM** avec une clé
 dérivée de votre code (PBKDF2, 310 000 itérations) et stockée dans le navigateur.
@@ -28,8 +30,9 @@ d'ouvrir l'app sans le code, et elle se verrouille automatiquement dès qu'on la
   Le bouton **💶** enregistre un remboursement partiel (« j'ai rendu » / « on m'a rendu »),
   **✓** marque la dette comme entièrement réglée, **🗑** supprime.
   Un résumé **Par personne** affiche pour chaque nom le total rendu/reçu et ce qui reste.
-- **Chips** : bouton **+** pour ajouter (＋) ou retirer (−) des chips, avec note et montant
-  d'argent encaissé/dépensé (optionnel). Le solde après chaque mouvement est affiché.
+- **Chips** : bouton **+** pour ajouter (＋) ou retirer (−) : choisissez la **personne** et la
+  **devise**, avec note et montant d'argent encaissé/dépensé (optionnel). La carte
+  « Par personne et devise » résume tous les soldes, et un filtre affiche une seule personne.
 - **Bilan** : statistiques du mois, graphique sur 6 mois et calculateur de bénéfice réel
   (recette − coût − pourcentage de frais). Les paramètres du calcul sont mémorisés.
 - **Réglages** : changer le code, exporter/importer une sauvegarde chiffrée

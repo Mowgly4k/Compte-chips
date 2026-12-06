@@ -111,6 +111,8 @@
   .statrow .value{font-size:24px;}
   .chart-card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px;margin-bottom:14px;}
   .flabel{display:block;color:var(--muted);font-size:13px;margin:10px 0 6px;}
+  .filter-wrap{margin-bottom:12px;}
+  select.field{text-align:left;letter-spacing:normal;-webkit-appearance:none;appearance:none;}
   #chart svg{width:100%;height:auto;display:block;}
   .monthrow{display:flex;justify-content:space-between;font-size:12.5px;color:var(--muted);padding:5px 0;border-bottom:1px solid var(--line);}
   .monthrow:last-child{border-bottom:none;}
@@ -212,6 +214,7 @@
         <div class="label" id="chipsLabel">Chips restants</div>
         <div class="value neutral" id="totalChips">0</div>
       </div>
+      <div class="filter-wrap"><select class="field" id="chipFilter"></select></div>
       <div id="listChips"></div>
     </section>
 
@@ -223,6 +226,8 @@
       </div>
       <div class="chart-card">
         <div class="persons-title">6 derniers mois</div>
+        <label class="flabel">Devise du graphique</label>
+        <select class="field" id="statsUnit"></select>
         <div id="chart"></div>
         <div id="monthTable"></div>
       </div>
@@ -246,7 +251,7 @@
         <div class="value" style="font-size:16px">Données chiffrées (AES-GCM)</div>
       </div>
       <p class="hint">Vos données sont chiffrées avec votre code et stockées uniquement sur cet appareil. Elles restent lisibles seulement après déverrouillage. Un verrouillage automatique se fait dès que vous quittez l'app.</p>
-      <label class="flabel">Nom de la devise (à la place de « chips »)</label>
+      <label class="flabel">Devise par défaut (nouveaux mouvements et anciennes données)</label>
       <input class="field" id="setUnit" maxlength="20" placeholder="chips">
       <button class="btn secondary" id="saveUnitBtn" style="margin-bottom:10px">Enregistrer le nom</button>
       <button class="btn secondary" id="changeCodeBtn" style="margin-bottom:10px">Changer le code</button>
@@ -386,6 +391,7 @@ const emptyData = () => ({ v: 1, entries: [], chips: [], settings: { unit: "chip
 function normalizeData() {
   DATA.entries.forEach((e) => { e.repaid = e.repaid || 0; });
   DATA.settings = Object.assign({ unit: "chips", buy: 0, sell: 0, fees: 0, qty: "" }, DATA.settings || {});
+  DATA.chips.forEach((c) => { c.person = c.person || "—"; c.unit = c.unit || DATA.settings.unit || "chips"; });
 }
 
 /* ================= UI : verrouillage ================= */
@@ -450,6 +456,8 @@ document.querySelectorAll("nav button").forEach((btn) => {
   });
 });
 let currentPage = "owedby";
+let chipFilter = "all";
+let statsUnitFilter = "all";
 
 /* ================= Rendu ================= */
 function renderAll() {
@@ -549,23 +557,91 @@ function renderDebts(kind) {
 
 function renderChips() {
   const listEl = $("listChips");
-  const total = DATA.chips.reduce((s, c) => s + c.delta, 0);
-  $("totalChips").textContent = fmt(total, 0);
-  if (!DATA.chips.length) {
-    listEl.innerHTML = '<div class="empty">Aucun mouvement.<br>Appuyez sur + pour ajouter ou retirer des ' + U() + '.</div>';
-    return;
+
+  const byUnit = new Map();
+  for (const c of DATA.chips) byUnit.set(c.unit, (byUnit.get(c.unit) || 0) + c.delta);
+  const parts = [...byUnit.entries()].filter(([, v]) => v !== 0);
+  $("totalChips").textContent = parts.length ? parts.map(([u, v]) => fmt(v, 0) + " " + u).join(" · ") : "0";
+
+  const byPU = new Map();
+  const persons = [];
+  for (const c of DATA.chips) {
+    if (!byPU.has(c.person)) { byPU.set(c.person, new Map()); persons.push(c.person); }
+    const m = byPU.get(c.person);
+    m.set(c.unit, (m.get(c.unit) || 0) + c.delta);
   }
   listEl.innerHTML = "";
-  let running = total;
-  const sorted = [...DATA.chips].sort((a, b) => b.date.localeCompare(a.date));
+  const card = document.createElement("div");
+  card.className = "persons";
+  const title = document.createElement("div");
+  title.className = "persons-title";
+  title.textContent = "Par personne et devise";
+  card.appendChild(title);
+  if (!persons.length) {
+    const e = document.createElement("div");
+    e.className = "psum";
+    e.textContent = "Aucun " + U() + " pour l'instant.";
+    card.appendChild(e);
+  }
+  for (const p of persons.sort((a, b) => (a === "—" ? 1 : b === "—" ? -1 : a.localeCompare(b)))) {
+    const row = document.createElement("div");
+    row.className = "person-row";
+    const n = document.createElement("span");
+    n.className = "pname";
+    n.textContent = p === "—" ? "Général" : p;
+    const s = document.createElement("span");
+    s.className = "psum";
+    const vals = [...byPU.get(p).entries()].filter(([, v]) => v !== 0).map(([u, v]) => fmt(v, 0) + " " + u);
+    s.textContent = vals.length ? vals.join(" · ") : "0";
+    row.append(n, s);
+    card.appendChild(row);
+  }
+  listEl.appendChild(card);
+
+  const sel = $("chipFilter");
+  const cur = chipFilter;
+  sel.innerHTML = "";
+  const optAll = document.createElement("option");
+  optAll.value = "all";
+  optAll.textContent = "Tout le monde";
+  sel.appendChild(optAll);
+  for (const p of persons) {
+    if (p === "—") continue;
+    const o = document.createElement("option");
+    o.value = p;
+    o.textContent = p;
+    sel.appendChild(o);
+  }
+  sel.value = [...sel.options].some((o) => o.value === cur) ? cur : "all";
+  chipFilter = sel.value;
+
+  const chrono = [...DATA.chips].sort((a, b) => a.date.localeCompare(b.date));
   const balances = new Map();
-  for (const c of sorted) { balances.set(c.id, running); running -= c.delta; }
-  for (const c of sorted) {
+  const run = new Map();
+  for (const c of chrono) {
+    const key = c.person + "\u0000" + c.unit;
+    run.set(key, (run.get(key) || 0) + c.delta);
+    balances.set(c.id, run.get(key));
+  }
+  const sorted = [...DATA.chips].sort((a, b) => b.date.localeCompare(a.date));
+  const filtered = chipFilter === "all" ? sorted : sorted.filter((c) => c.person === chipFilter);
+
+  if (!filtered.length) {
+    listEl.insertAdjacentHTML("beforeend", '<div class="empty">Aucun mouvement.<br>Appuyez sur + pour en ajouter.</div>');
+    return;
+  }
+  for (const c of filtered) {
     const row = document.createElement("div");
     row.className = "row";
     row.innerHTML = '<div class="info"><div class="name"></div><div class="meta"></div></div><div class="amount"></div>';
-    row.querySelector(".name").textContent = (c.delta >= 0 ? "+" : "−") + " " + fmt(Math.abs(c.delta), 0) + " " + U();
-    row.querySelector(".meta").textContent = dateFR(c.date) + (c.note ? " · " + c.note : "") + " · solde : " + fmt(balances.get(c.id), 0);
+    row.querySelector(".name").textContent = (c.delta >= 0 ? "+" : "−") + " " + fmt(Math.abs(c.delta), 0) + " " + c.unit;
+    const bits = [];
+    if (chipFilter === "all" && c.person !== "—") bits.push(c.person);
+    bits.push(dateFR(c.date));
+    if (c.note) bits.push(c.note);
+    if (c.money) bits.push(c.delta >= 0 ? "dépensé " + fmt(c.money, 2) + " €" : "encaissé " + fmt(c.money, 2) + " €");
+    bits.push("solde : " + fmt(balances.get(c.id), 0) + " " + c.unit);
+    row.querySelector(".meta").textContent = bits.join(" · ");
     const amt = row.querySelector(".amount");
     amt.textContent = (c.delta >= 0 ? "+" : "−") + fmt(Math.abs(c.delta), 0);
     amt.className = "amount " + (c.delta >= 0 ? "pos" : "neg");
@@ -644,11 +720,16 @@ function repayForm(e) {
 }
 
 function chipForm() {
-  const u = U();
+  const units = [...new Set(DATA.chips.map((c) => c.unit).concat([U()]))];
+  const persons = [...new Set(DATA.chips.map((c) => c.person).filter((p) => p !== "—"))];
+  const esc = (v) => v.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;");
+  const opts = (arr) => arr.map((v) => '<option value="' + esc(v) + '"></option>').join("");
   openModal(
-    "<h2>Mouvement de " + u + "</h2>" +
+    "<h2>Nouveau mouvement</h2>" +
+    '<label>Personne</label><input class="field" id="mPerson" list="dlPersons" placeholder="— (général)" value="' + (chipFilter !== "all" ? esc(chipFilter) : "") + '"><datalist id="dlPersons">' + opts(persons) + "</datalist>" +
+    '<label>Devise</label><input class="field" id="mUnit" list="dlUnits" value="' + esc(U()) + '"><datalist id="dlUnits">' + opts(units) + "</datalist>" +
     '<div class="seg"><button id="segAdd" class="active">＋ Ajouter</button><button id="segRemove">− Retirer</button></div>' +
-    "<label>Nombre de " + u + "</label><input class=\"field\" id=\"mAmount\" inputmode=\"numeric\" placeholder=\"0\">" +
+    "<label>Nombre</label><input class=\"field\" id=\"mAmount\" inputmode=\"numeric\" placeholder=\"0\">" +
     '<label id="mMoneyLbl">Argent dépensé (€, optionnel)</label><input class="field" id="mMoney" inputmode="decimal" placeholder="0,00">' +
     '<label>Note (optionnel)</label><input class="field" id="mNote" placeholder="Ex : partie, vente…">' +
     '<div class="actions"><button class="btn secondary" id="mCancel">Annuler</button><button class="btn" id="mSave">Enregistrer</button></div>'
@@ -661,11 +742,13 @@ function chipForm() {
   $("mCancel").addEventListener("click", closeModal);
   $("mSave").addEventListener("click", async () => {
     const amount = parseAmount($("mAmount").value);
-    if (amount === null || amount <= 0) return alert("Indiquez un nombre de " + u + " valide.");
-    const total = DATA.chips.reduce((s, c) => s + c.delta, 0);
-    if (sign < 0 && total - amount < 0) return alert("Impossible : vous n'avez que " + fmt(total, 0) + " " + u + ".");
+    if (amount === null || amount <= 0) return alert("Indiquez un nombre valide.");
+    const unit = $("mUnit").value.trim() || U();
+    const person = $("mPerson").value.trim() || "—";
+    const total = DATA.chips.filter((c) => c.unit === unit && c.person === person).reduce((s, c) => s + c.delta, 0);
+    if (sign < 0 && total - amount < 0) return alert("Impossible : " + (person === "—" ? "le solde général" : person) + " n'a que " + fmt(total, 0) + " " + unit + ".");
     const money = parseAmount($("mMoney").value);
-    const entry = { id: uid(), delta: sign * Math.round(amount), note: $("mNote").value.trim(), date: nowISO() };
+    const entry = { id: uid(), delta: sign * Math.round(amount), person, unit, note: $("mNote").value.trim(), date: nowISO() };
     if (money !== null && money > 0) entry.money = money;
     DATA.chips.push(entry);
     await persist(); renderAll(); closeModal();
@@ -677,8 +760,6 @@ function applyUnit() {
   const u = cap(U());
   $("tabChips").textContent = u;
   $("chipsLabel").textContent = u + " restants";
-  $("lblIn").textContent = u + " récupérés (mois)";
-  $("lblOut").textContent = u + " écoulés (mois)";
 }
 
 function renderStats() {
@@ -686,9 +767,30 @@ function renderStats() {
   const cur = localKey(now);
   const months = [];
   for (let i = 5; i >= 0; i--) months.push(localKey(new Date(now.getFullYear(), now.getMonth() - i, 1)));
+  const units = [...new Set(DATA.chips.map((c) => c.unit))];
+  const su = $("statsUnit");
+  const curSU = statsUnitFilter;
+  su.innerHTML = "";
+  const oAll = document.createElement("option");
+  oAll.value = "all";
+  oAll.textContent = "Toutes les devises";
+  su.appendChild(oAll);
+  for (const un of units) {
+    const o = document.createElement("option");
+    o.value = un;
+    o.textContent = un;
+    su.appendChild(o);
+  }
+  su.value = [...su.options].some((o) => o.value === curSU) ? curSU : "all";
+  statsUnitFilter = su.value;
+  const unitLbl = statsUnitFilter === "all" ? cap(U()) : statsUnitFilter;
+  $("lblIn").textContent = unitLbl + " récupérés (mois)";
+  $("lblOut").textContent = unitLbl + " écoulés (mois)";
+
   const agg = {};
   months.forEach((m) => (agg[m] = { in: 0, out: 0, money: 0 }));
   for (const c of DATA.chips) {
+    if (statsUnitFilter !== "all" && c.unit !== statsUnitFilter) continue;
     const k = monthKey(c.date);
     if (!agg[k]) continue;
     if (c.delta >= 0) agg[k].in += c.delta;
@@ -845,6 +947,9 @@ $("wipeBtn").addEventListener("click", () => {
   localStorage.removeItem(LS_SALT); localStorage.removeItem(LS_AUTH); localStorage.removeItem(LS_BLOB);
   lock();
 });
+
+$("chipFilter").addEventListener("change", () => { chipFilter = $("chipFilter").value; renderChips(); });
+$("statsUnit").addEventListener("change", () => { statsUnitFilter = $("statsUnit").value; renderStats(); });
 
 /* ================= Démarrage ================= */
 if ("serviceWorker" in navigator && location.protocol === "https:") {

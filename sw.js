@@ -1,5 +1,5 @@
 /* Service worker : cache hors ligne pour l'app Comptes & Chips */
-const CACHE = "comptes-chips-v1";
+const CACHE = "comptes-chips-v2";
 const ASSETS = ["./", "./index.html", "./icon.png"];
 
 self.addEventListener("install", (e) => {
@@ -13,10 +13,21 @@ self.addEventListener("activate", (e) => {
 });
 
 self.addEventListener("fetch", (e) => {
+  const req = e.request;
+  if (req.mode === "navigate") {
+    e.respondWith(
+      fetch(req).then((res) => {
+        const copy = res.clone();
+        caches.open(CACHE).then((c) => c.put(req, copy));
+        return res;
+      }).catch(() => caches.match(req).then((hit) => hit || caches.match("./index.html")))
+    );
+    return;
+  }
   e.respondWith(
-    caches.match(e.request).then((hit) => hit || fetch(e.request).then((res) => {
+    caches.match(req).then((hit) => hit || fetch(req).then((res) => {
       const copy = res.clone();
-      caches.open(CACHE).then((c) => c.put(e.request, copy));
+      caches.open(CACHE).then((c) => c.put(req, copy));
       return res;
     }))
   );
