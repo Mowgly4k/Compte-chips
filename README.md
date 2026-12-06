@@ -4,6 +4,7 @@ Application **100 % locale et chiffrée** pour suivre :
 - 💸 ce que **je dois** (dettes),
 - 💰 ce qu'**on me doit** (créances),
 - 🎰 le nombre de **chips restants** (avec historique des mouvements).
+- 💶 les **remboursements** : par personne, combien j'ai rendu et combien on m'a rendu (partiel ou total).
 
 Aucune donnée ne quitte l'appareil : tout est chiffré en **AES-256-GCM** avec une clé
 dérivée de votre code (PBKDF2, 310 000 itérations) et stockée dans le navigateur.
@@ -21,7 +22,9 @@ d'ouvrir l'app sans le code, et elle se verrouille automatiquement dès qu'on la
 ## Utilisation
 
 - **Je dois / On me doit** : bouton **+** pour ajouter une entrée (nom, montant, note).
-  Le bouton **✓** marque une dette comme réglée, **🗑** supprime.
+  Le bouton **💶** enregistre un remboursement partiel (« j'ai rendu » / « on m'a rendu »),
+  **✓** marque la dette comme entièrement réglée, **🗑** supprime.
+  Un résumé **Par personne** affiche pour chaque nom le total rendu/reçu et ce qui reste.
 - **Chips** : bouton **+** pour ajouter (＋) ou retirer (−) des chips, avec note.
   Le solde après chaque mouvement est affiché dans l'historique.
 - **Réglages** : changer le code, exporter/importer une sauvegarde chiffrée

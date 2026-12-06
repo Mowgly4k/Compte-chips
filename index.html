@@ -98,6 +98,14 @@
   .row .amount{font-size:17px; font-weight:700; white-space:nowrap;}
   .amount.pos{color:var(--green);} .amount.neg{color:var(--red);}
   .row.paid{opacity:.45;}
+  .persons{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:12px 14px;margin-bottom:14px;}
+  .persons-title{color:var(--muted);font-size:12px;text-transform:uppercase;letter-spacing:1px;margin-bottom:4px;}
+  .person-row{display:flex;justify-content:space-between;align-items:baseline;gap:10px;padding:7px 0;border-bottom:1px solid var(--line);font-size:14px;}
+  .person-row:last-child{border-bottom:none;}
+  .pname{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+  .psum{color:var(--muted);white-space:nowrap;font-size:13px;}
+  .psum .pos{color:var(--green);}
+  .amount.muted{color:var(--muted);}
   .iconbtn{
     background:var(--card2); border:1px solid var(--line); color:var(--txt);
     width:38px; height:38px; border-radius:12px; font-size:16px; cursor:pointer; flex-shrink:0;
@@ -298,6 +306,7 @@ async function unlock(code) {
     if (ok !== "ok") return false;
     DATA = await loadWithKey(key);
     if (!DATA) DATA = emptyData();
+    DATA.entries.forEach((e) => { e.repaid = e.repaid || 0; });
     KEY = key;
     return true;
   } catch {
@@ -395,32 +404,80 @@ function renderAll() {
   renderSettingsTotals();
 }
 
+const remaining = (e) => Math.max(0, e.amount - (e.repaid || 0));
+
 function renderDebts(kind) {
   const listEl = kind === "owedby" ? $("listOwedBy") : $("listOwedTo");
-  const entries = DATA.entries.filter((e) => e.kind === kind).sort((a, b) => b.date.localeCompare(a.date));
-  const unpaid = entries.filter((e) => !e.paid);
-  const total = unpaid.reduce((s, e) => s + e.amount, 0);
   const totalEl = kind === "owedby" ? $("totalOwedBy") : $("totalOwedTo");
-  totalEl.textContent = fmt(total, 2) + " €";
+  const entries = DATA.entries.filter((e) => e.kind === kind).sort((a, b) => b.date.localeCompare(a.date));
+  totalEl.textContent = fmt(entries.reduce((s, e) => s + (e.paid ? 0 : remaining(e)), 0), 2) + " €";
 
+  listEl.innerHTML = "";
   if (!entries.length) {
     listEl.innerHTML = '<div class="empty">Aucune entrée.<br>Appuyez sur + pour en ajouter.</div>';
     return;
   }
-  listEl.innerHTML = "";
+
+  const byPerson = new Map();
+  for (const e of entries) {
+    const key = e.name.trim().toLowerCase();
+    if (!byPerson.has(key)) byPerson.set(key, { name: e.name.trim(), due: 0, repaid: 0 });
+    const p = byPerson.get(key);
+    if (!e.paid) p.due += remaining(e);
+    p.repaid += e.repaid || 0;
+  }
+  const verb = kind === "owedby" ? "rendu" : "reçu";
+  const card = document.createElement("div");
+  card.className = "persons";
+  const title = document.createElement("div");
+  title.className = "persons-title";
+  title.textContent = "Par personne";
+  card.appendChild(title);
+  for (const p of byPerson.values()) {
+    const row = document.createElement("div");
+    row.className = "person-row";
+    const n = document.createElement("span");
+    n.className = "pname"; n.textContent = p.name;
+    const s = document.createElement("span");
+    s.className = "psum";
+    const got = document.createElement("span");
+    got.className = "pos"; got.textContent = verb + " " + fmt(p.repaid, 2) + " €";
+    const rest = document.createElement("span");
+    rest.textContent = " · reste " + fmt(p.due, 2) + " €";
+    s.append(got, rest);
+    row.append(n, s);
+    card.appendChild(row);
+  }
+  listEl.appendChild(card);
+
   for (const e of entries) {
     const row = document.createElement("div");
     row.className = "row" + (e.paid ? " paid" : "");
-    const sign = kind === "owedby" ? "−" : "+";
     row.innerHTML =
       '<div class="info"><div class="name"></div><div class="meta"></div></div>' +
       '<div class="amount ' + (kind === "owedby" ? "neg" : "pos") + '"></div>';
     row.querySelector(".name").textContent = e.name;
-    row.querySelector(".meta").textContent = dateFR(e.date) + (e.note ? " · " + e.note : "") + (e.paid ? " · réglé" : "");
-    row.querySelector(".amount").textContent = sign + " " + fmt(e.amount, 2) + " €";
+    const bits = [dateFR(e.date)];
+    if (e.note) bits.push(e.note);
+    if (!e.paid && e.repaid > 0) bits.push(verb + " " + fmt(e.repaid, 2) + " € sur " + fmt(e.amount, 2));
+    if (e.paid) bits.push("réglé");
+    row.querySelector(".meta").textContent = bits.join(" · ");
+    const amt = row.querySelector(".amount");
+    if (e.paid) { amt.className = "amount muted"; amt.textContent = fmt(e.amount, 2) + " €"; }
+    else amt.textContent = fmt(remaining(e), 2) + " €";
+    if (!e.paid) {
+      const repBtn = document.createElement("button");
+      repBtn.className = "iconbtn"; repBtn.textContent = "💶"; repBtn.title = kind === "owedby" ? "J'ai rendu" : "On m'a rendu";
+      repBtn.addEventListener("click", () => repayForm(e));
+      row.appendChild(repBtn);
+    }
     const payBtn = document.createElement("button");
     payBtn.className = "iconbtn"; payBtn.textContent = e.paid ? "↩" : "✓"; payBtn.title = e.paid ? "Rouvrir" : "Marquer réglé";
-    payBtn.addEventListener("click", async () => { e.paid = !e.paid; await persist(); renderAll(); });
+    payBtn.addEventListener("click", async () => {
+      if (e.paid) { e.paid = false; e.repaid = 0; }
+      else { e.paid = true; e.repaid = e.amount; }
+      await persist(); renderAll();
+    });
     const delBtn = document.createElement("button");
     delBtn.className = "iconbtn del"; delBtn.textContent = "🗑"; delBtn.title = "Supprimer";
     delBtn.addEventListener("click", async () => {
@@ -467,8 +524,8 @@ function renderChips() {
 }
 
 function renderSettingsTotals() {
-  const by = DATA.entries.filter((e) => e.kind === "owedby" && !e.paid).reduce((s, e) => s + e.amount, 0);
-  const to = DATA.entries.filter((e) => e.kind === "owedto" && !e.paid).reduce((s, e) => s + e.amount, 0);
+  const by = DATA.entries.filter((e) => e.kind === "owedby" && !e.paid).reduce((s, e) => s + remaining(e), 0);
+  const to = DATA.entries.filter((e) => e.kind === "owedto" && !e.paid).reduce((s, e) => s + remaining(e), 0);
   const chips = DATA.chips.reduce((s, c) => s + c.delta, 0);
   $("settingsMsg").textContent =
     "Je dois " + fmt(by, 2) + " € · On me doit " + fmt(to, 2) + " € · Chips : " + fmt(chips, 0) +
@@ -505,6 +562,25 @@ function debtForm(kind) {
     if (!name) return alert("Indiquez un nom.");
     if (amount === null || amount <= 0) return alert("Indiquez un montant valide.");
     DATA.entries.push({ id: uid(), kind, name, amount, note: $("mNote").value.trim(), date: nowISO(), paid: false });
+    await persist(); renderAll(); closeModal();
+  });
+}
+
+function repayForm(e) {
+  openModal(
+    "<h2>" + (e.kind === "owedby" ? "Ce que j'ai rendu" : "Ce qu'on m'a rendu") + "</h2>" +
+    '<p class="hint" id="mHint"></p>' +
+    '<label>Montant (€)</label><input class="field" id="mAmount" inputmode="decimal" placeholder="0,00">' +
+    '<div class="actions"><button class="btn secondary" id="mCancel">Annuler</button><button class="btn" id="mSave">Enregistrer</button></div>'
+  );
+  $("mHint").textContent = e.name + " · reste " + fmt(remaining(e), 2) + " €";
+  $("mAmount").focus();
+  $("mCancel").addEventListener("click", closeModal);
+  $("mSave").addEventListener("click", async () => {
+    const r = parseAmount($("mAmount").value);
+    if (r === null || r <= 0) return alert("Indiquez un montant valide.");
+    e.repaid = Math.min(e.amount, (e.repaid || 0) + r);
+    if (e.repaid >= e.amount - 0.004) e.paid = true;
     await persist(); renderAll(); closeModal();
   });
 }
