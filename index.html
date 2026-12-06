@@ -909,32 +909,56 @@ async function prfKeyFrom(assertion) {
   return crypto.subtle.importKey("raw", first, "AES-GCM", false, ["encrypt", "decrypt"]);
 }
 
+function fidBaseCreate() {
+  return {
+    challenge: crypto.getRandomValues(new Uint8Array(32)),
+    rp: { id: location.hostname, name: "Comptes & Chips" },
+    user: { id: crypto.getRandomValues(new Uint8Array(16)), name: "local", displayName: "Déverrouillage local" },
+    pubKeyCredParams: [{ type: "public-key", alg: -7 }, { type: "public-key", alg: -257 }],
+    authenticatorSelection: { authenticatorAttachment: "platform", userVerification: "required" },
+    timeout: 60000,
+  };
+}
+async function fidCreateCred() {
+  try {
+    const o = fidBaseCreate();
+    o.authenticatorSelection.residentKey = "discouraged";
+    o.extensions = { prf: {} };
+    return await navigator.credentials.create({ publicKey: o });
+  } catch (e1) {
+    return await navigator.credentials.create({ publicKey: fidBaseCreate() });
+  }
+}
+async function fidGetAssertion(allowList, needPrf) {
+  const build = (withPrf) => {
+    const o = {
+      challenge: crypto.getRandomValues(new Uint8Array(32)),
+      allowCredentials: allowList,
+      userVerification: "required",
+      timeout: 60000,
+    };
+    if (withPrf) o.extensions = { prf: { eval: { firstSalt: FID_SALT } } };
+    return o;
+  };
+  try {
+    return { assertion: await navigator.credentials.get({ publicKey: build(true) }), prf: true };
+  } catch (e1) {
+    if (!needPrf) throw e1;
+    return { assertion: await navigator.credentials.get({ publicKey: build(false) }), prf: false };
+  }
+}
+const FID_HELP = "Conditions : Safari ou l'app installée, iOS 18+, iCloud Keychain activé.";
+
 async function enableFaceID() {
-  if (!window.PublicKeyCredential) return alert("Face ID web non disponible sur ce navigateur (iOS 18+ / Safari requis).");
+  if (!window.PublicKeyCredential || !navigator.credentials) return alert("Face ID web non disponible sur ce navigateur.\n" + FID_HELP);
   if (!CODE) return alert("Déverrouillez d'abord avec votre code, puis réessayez.");
   try {
-    const cred = await navigator.credentials.create({
-      publicKey: {
-        challenge: crypto.getRandomValues(new Uint8Array(32)),
-        rp: { id: location.hostname, name: "Comptes & Chips" },
-        user: { id: crypto.getRandomValues(new Uint8Array(16)), name: "local", displayName: "Déverrouillage local" },
-        pubKeyCredParams: [{ type: "public-key", alg: -7 }, { type: "public-key", alg: -257 }],
-        authenticatorSelection: { authenticatorAttachment: "platform", userVerification: "required", residentKey: "discouraged" },
-        extensions: { prf: {} },
-        timeout: 60000,
-      },
-    });
-    const assertion = await navigator.credentials.get({
-      publicKey: {
-        challenge: crypto.getRandomValues(new Uint8Array(32)),
-        allowCredentials: [{ id: cred.rawId, type: "public-key" }],
-        userVerification: "required",
-        extensions: { prf: { eval: { firstSalt: FID_SALT } } },
-        timeout: 60000,
-      },
-    });
+    const cred = await fidCreateCred();
+    const { assertion } = await fidGetAssertion([{ id: cred.rawId, type: "public-key" }], true);
     const key = await prfKeyFrom(assertion);
-    if (!key) return alert("Ce navigateur ne gère pas le déverrouillage biométrique chiffré (PRF). iOS 18+ requis.");
+    if (!key) {
+      return alert("Votre iPhone n'expose pas la clé biométrique chiffrée (PRF).\nLe déverrouillage Face ID nécessite iOS 18 ou plus récent.\nVotre code continue de fonctionner normalement.");
+    }
     const st = fidStore();
     const id = b64url(cred.rawId);
     st.creds = st.creds.filter((c) => c.id !== id);
@@ -943,7 +967,8 @@ async function enableFaceID() {
     renderSettingsTotals();
     $("settingsMsg").textContent = "Face ID activé ✔ (visible au prochain verrouillage)";
   } catch (e) {
-    alert("Impossible d'activer Face ID ici (" + ((e && e.name) || "erreur") + ").\nConditions : Safari ou l'app installée, iOS 18+, iCloud Keychain activé.");
+    if (e && e.name === "NotAllowedError") return;
+    alert("Impossible d'activer Face ID : " + ((e && (e.message || e.name)) || "erreur") + ".\n" + FID_HELP);
   }
 }
 
@@ -951,17 +976,12 @@ async function unlockWithFaceID() {
   try {
     const st = fidStore();
     if (!st.creds.length) return;
-    const assertion = await navigator.credentials.get({
-      publicKey: {
-        challenge: crypto.getRandomValues(new Uint8Array(32)),
-        allowCredentials: st.creds.map((c) => ({ id: unb64url(c.id), type: "public-key" })),
-        userVerification: "required",
-        extensions: { prf: { eval: { firstSalt: FID_SALT } } },
-        timeout: 60000,
-      },
-    });
+    const { assertion } = await fidGetAssertion(
+      st.creds.map((c) => ({ id: unb64url(c.id), type: "public-key" })),
+      true
+    );
     const key = await prfKeyFrom(assertion);
-    if (!key) return alert("Déverrouillage biométrique chiffré indisponible sur ce navigateur (iOS 18+ requis).");
+    if (!key) return alert("Déverrouillage biométrique chiffré indisponible (iOS 18+ requis). Utilisez votre code.");
     const id = b64url(assertion.rawId);
     for (const c of st.creds) {
       if (c.id !== id) continue;
@@ -975,7 +995,7 @@ async function unlockWithFaceID() {
     $("lockErr").textContent = "Face ID validé mais clé biométrique invalide — utilisez votre code.";
   } catch (e) {
     if (e && e.name === "NotAllowedError") return;
-    $("lockErr").textContent = "Face ID indisponible : " + ((e && e.name) || "erreur") + ".";
+    $("lockErr").textContent = "Face ID indisponible : " + ((e && (e.message || e.name)) || "erreur") + ".";
   }
 }
 
