@@ -106,6 +106,19 @@
   .psum{color:var(--muted);white-space:nowrap;font-size:13px;}
   .psum .pos{color:var(--green);}
   .amount.muted{color:var(--muted);}
+  .statrow{display:flex;gap:10px;margin-bottom:14px;}
+  .statrow .total{flex:1;margin:0;padding:14px;}
+  .statrow .value{font-size:24px;}
+  .chart-card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px;margin-bottom:14px;}
+  .flabel{display:block;color:var(--muted);font-size:13px;margin:10px 0 6px;}
+  #chart svg{width:100%;height:auto;display:block;}
+  .monthrow{display:flex;justify-content:space-between;font-size:12.5px;color:var(--muted);padding:5px 0;border-bottom:1px solid var(--line);}
+  .monthrow:last-child{border-bottom:none;}
+  .monthrow .m{color:var(--txt);font-weight:600;}
+  .calc-out{margin-top:12px;border-top:1px solid var(--line);padding-top:10px;}
+  .calc-line{display:flex;justify-content:space-between;font-size:14px;padding:4px 0;color:var(--muted);}
+  .calc-line b{color:var(--txt);}
+  .calc-line.total{font-size:16px;}
   .iconbtn{
     background:var(--card2); border:1px solid var(--line); color:var(--txt);
     width:38px; height:38px; border-radius:12px; font-size:16px; cursor:pointer; flex-shrink:0;
@@ -172,7 +185,8 @@
   <nav>
     <button data-page="owedby" class="active">Je dois</button>
     <button data-page="owedto">On me doit</button>
-    <button data-page="chips">Chips</button>
+    <button data-page="chips" id="tabChips">Chips</button>
+    <button data-page="stats">Bilan</button>
     <button data-page="settings">Réglages</button>
   </nav>
 
@@ -195,10 +209,35 @@
 
     <section class="page" id="page-chips">
       <div class="total">
-        <div class="label">Chips restants</div>
+        <div class="label" id="chipsLabel">Chips restants</div>
         <div class="value neutral" id="totalChips">0</div>
       </div>
       <div id="listChips"></div>
+    </section>
+
+    <section class="page" id="page-stats">
+      <div class="statrow">
+        <div class="total"><div class="label" id="lblIn">Chips récupérés (mois)</div><div class="value pos" id="statIn">0</div></div>
+        <div class="total"><div class="label" id="lblOut">Chips écoulés (mois)</div><div class="value neg" id="statOut">0</div></div>
+        <div class="total"><div class="label">Argent reçu (mois)</div><div class="value neutral" id="statMoney">0 €</div></div>
+      </div>
+      <div class="chart-card">
+        <div class="persons-title">6 derniers mois</div>
+        <div id="chart"></div>
+        <div id="monthTable"></div>
+      </div>
+      <div class="chart-card">
+        <div class="persons-title">Bénéfice réel</div>
+        <label class="flabel" id="lblBuy">Prix auquel je touche 1 chip (€)</label>
+        <input class="field" id="calcBuy" inputmode="decimal" placeholder="0,00">
+        <label class="flabel" id="lblSell">Prix de revente 1 chip (€)</label>
+        <input class="field" id="calcSell" inputmode="decimal" placeholder="0,00">
+        <label class="flabel">% à enlever (frais, commission…)</label>
+        <input class="field" id="calcFees" inputmode="decimal" placeholder="0">
+        <label class="flabel" id="lblQty">Quantité écoulée</label>
+        <input class="field" id="calcQty" inputmode="numeric" placeholder="0">
+        <div class="calc-out" id="calcOut"></div>
+      </div>
     </section>
 
     <section class="page" id="page-settings">
@@ -207,6 +246,9 @@
         <div class="value" style="font-size:16px">Données chiffrées (AES-GCM)</div>
       </div>
       <p class="hint">Vos données sont chiffrées avec votre code et stockées uniquement sur cet appareil. Elles restent lisibles seulement après déverrouillage. Un verrouillage automatique se fait dès que vous quittez l'app.</p>
+      <label class="flabel">Nom de la devise (à la place de « chips »)</label>
+      <input class="field" id="setUnit" maxlength="20" placeholder="chips">
+      <button class="btn secondary" id="saveUnitBtn" style="margin-bottom:10px">Enregistrer le nom</button>
       <button class="btn secondary" id="changeCodeBtn" style="margin-bottom:10px">Changer le code</button>
       <button class="btn secondary" id="exportBtn" style="margin-bottom:10px">Exporter une sauvegarde chiffrée</button>
       <button class="btn secondary" id="importBtn" style="margin-bottom:10px">Importer une sauvegarde</button>
@@ -240,6 +282,14 @@ const parseAmount = (s) => {
   return isNaN(v) ? null : v;
 };
 const dateFR = (iso) => new Date(iso).toLocaleDateString("fr-FR", { day: "2-digit", month: "2-digit", year: "numeric" });
+const U = () => (DATA && DATA.settings && DATA.settings.unit) || "chips";
+const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
+const localKey = (d) => d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0");
+const monthKey = (iso) => localKey(new Date(iso));
+const monthLabel = (key) => {
+  const [y, m] = key.split("-").map(Number);
+  return new Date(y, m - 1, 1).toLocaleDateString("fr-FR", { month: "short" });
+};
 
 /* ================= Crypto ================= */
 const enc = new TextEncoder(), dec = new TextDecoder();
@@ -306,7 +356,7 @@ async function unlock(code) {
     if (ok !== "ok") return false;
     DATA = await loadWithKey(key);
     if (!DATA) DATA = emptyData();
-    DATA.entries.forEach((e) => { e.repaid = e.repaid || 0; });
+    normalizeData();
     KEY = key;
     return true;
   } catch {
@@ -331,7 +381,12 @@ function lock() {
   initLock();
 }
 
-const emptyData = () => ({ v: 1, entries: [], chips: [] });
+const emptyData = () => ({ v: 1, entries: [], chips: [], settings: { unit: "chips", buy: 0, sell: 0, fees: 0, qty: "" } });
+
+function normalizeData() {
+  DATA.entries.forEach((e) => { e.repaid = e.repaid || 0; });
+  DATA.settings = Object.assign({ unit: "chips", buy: 0, sell: 0, fees: 0, qty: "" }, DATA.settings || {});
+}
 
 /* ================= UI : verrouillage ================= */
 $("lockBtn").addEventListener("click", async () => {
@@ -390,7 +445,7 @@ document.querySelectorAll("nav button").forEach((btn) => {
     btn.classList.add("active");
     document.querySelectorAll(".page").forEach((p) => p.classList.remove("active"));
     $("page-" + btn.dataset.page).classList.add("active");
-    $("fabBtn").style.display = btn.dataset.page === "settings" ? "none" : "";
+    $("fabBtn").style.display = btn.dataset.page === "settings" || btn.dataset.page === "stats" ? "none" : "";
     currentPage = btn.dataset.page;
   });
 });
@@ -398,9 +453,11 @@ let currentPage = "owedby";
 
 /* ================= Rendu ================= */
 function renderAll() {
+  applyUnit();
   renderDebts("owedby");
   renderDebts("owedto");
   renderChips();
+  renderStats();
   renderSettingsTotals();
 }
 
@@ -495,7 +552,7 @@ function renderChips() {
   const total = DATA.chips.reduce((s, c) => s + c.delta, 0);
   $("totalChips").textContent = fmt(total, 0);
   if (!DATA.chips.length) {
-    listEl.innerHTML = '<div class="empty">Aucun mouvement.<br>Appuyez sur + pour ajouter ou retirer des chips.</div>';
+    listEl.innerHTML = '<div class="empty">Aucun mouvement.<br>Appuyez sur + pour ajouter ou retirer des ' + U() + '.</div>';
     return;
   }
   listEl.innerHTML = "";
@@ -507,7 +564,7 @@ function renderChips() {
     const row = document.createElement("div");
     row.className = "row";
     row.innerHTML = '<div class="info"><div class="name"></div><div class="meta"></div></div><div class="amount"></div>';
-    row.querySelector(".name").textContent = (c.delta >= 0 ? "+" : "−") + " " + fmt(Math.abs(c.delta), 0) + " chips";
+    row.querySelector(".name").textContent = (c.delta >= 0 ? "+" : "−") + " " + fmt(Math.abs(c.delta), 0) + " " + U();
     row.querySelector(".meta").textContent = dateFR(c.date) + (c.note ? " · " + c.note : "") + " · solde : " + fmt(balances.get(c.id), 0);
     const amt = row.querySelector(".amount");
     amt.textContent = (c.delta >= 0 ? "+" : "−") + fmt(Math.abs(c.delta), 0);
@@ -527,8 +584,9 @@ function renderSettingsTotals() {
   const by = DATA.entries.filter((e) => e.kind === "owedby" && !e.paid).reduce((s, e) => s + remaining(e), 0);
   const to = DATA.entries.filter((e) => e.kind === "owedto" && !e.paid).reduce((s, e) => s + remaining(e), 0);
   const chips = DATA.chips.reduce((s, c) => s + c.delta, 0);
+  $("setUnit").value = DATA.settings.unit;
   $("settingsMsg").textContent =
-    "Je dois " + fmt(by, 2) + " € · On me doit " + fmt(to, 2) + " € · Chips : " + fmt(chips, 0) +
+    "Je dois " + fmt(by, 2) + " € · On me doit " + fmt(to, 2) + " € · " + cap(U()) + " : " + fmt(chips, 0) +
     " · Dernier enregistrement : " + (localStorage.getItem(LS_SALT) ? dateFR(nowISO()) : "—");
 }
 
@@ -586,27 +644,137 @@ function repayForm(e) {
 }
 
 function chipForm() {
+  const u = U();
   openModal(
-    "<h2>Mouvement de chips</h2>" +
+    "<h2>Mouvement de " + u + "</h2>" +
     '<div class="seg"><button id="segAdd" class="active">＋ Ajouter</button><button id="segRemove">− Retirer</button></div>' +
-    '<label>Nombre de chips</label><input class="field" id="mAmount" inputmode="numeric" placeholder="0">' +
-    '<label>Note (optionnel)</label><input class="field" id="mNote" placeholder="Ex : partie de poker, achat…">' +
+    "<label>Nombre de " + u + "</label><input class=\"field\" id=\"mAmount\" inputmode=\"numeric\" placeholder=\"0\">" +
+    '<label id="mMoneyLbl">Argent dépensé (€, optionnel)</label><input class="field" id="mMoney" inputmode="decimal" placeholder="0,00">' +
+    '<label>Note (optionnel)</label><input class="field" id="mNote" placeholder="Ex : partie, vente…">' +
     '<div class="actions"><button class="btn secondary" id="mCancel">Annuler</button><button class="btn" id="mSave">Enregistrer</button></div>'
   );
   let sign = 1;
-  $("segAdd").addEventListener("click", () => { sign = 1; $("segAdd").classList.add("active"); $("segRemove").classList.remove("active"); });
-  $("segRemove").addEventListener("click", () => { sign = -1; $("segRemove").classList.add("active"); $("segAdd").classList.remove("active"); });
+  const moneyLbl = () => { $("mMoneyLbl").textContent = sign > 0 ? "Argent dépensé (€, optionnel)" : "Argent encaissé (€, optionnel)"; };
+  $("segAdd").addEventListener("click", () => { sign = 1; $("segAdd").classList.add("active"); $("segRemove").classList.remove("active"); moneyLbl(); });
+  $("segRemove").addEventListener("click", () => { sign = -1; $("segRemove").classList.add("active"); $("segAdd").classList.remove("active"); moneyLbl(); });
   $("mAmount").focus();
   $("mCancel").addEventListener("click", closeModal);
   $("mSave").addEventListener("click", async () => {
     const amount = parseAmount($("mAmount").value);
-    if (amount === null || amount <= 0) return alert("Indiquez un nombre de chips valide.");
+    if (amount === null || amount <= 0) return alert("Indiquez un nombre de " + u + " valide.");
     const total = DATA.chips.reduce((s, c) => s + c.delta, 0);
-    if (sign < 0 && total - amount < 0) return alert("Impossible : vous n'avez que " + fmt(total, 0) + " chips.");
-    DATA.chips.push({ id: uid(), delta: sign * Math.round(amount), note: $("mNote").value.trim(), date: nowISO() });
+    if (sign < 0 && total - amount < 0) return alert("Impossible : vous n'avez que " + fmt(total, 0) + " " + u + ".");
+    const money = parseAmount($("mMoney").value);
+    const entry = { id: uid(), delta: sign * Math.round(amount), note: $("mNote").value.trim(), date: nowISO() };
+    if (money !== null && money > 0) entry.money = money;
+    DATA.chips.push(entry);
     await persist(); renderAll(); closeModal();
   });
 }
+
+/* ================= Bilan ================= */
+function applyUnit() {
+  const u = cap(U());
+  $("tabChips").textContent = u;
+  $("chipsLabel").textContent = u + " restants";
+  $("lblIn").textContent = u + " récupérés (mois)";
+  $("lblOut").textContent = u + " écoulés (mois)";
+}
+
+function renderStats() {
+  const now = new Date();
+  const cur = localKey(now);
+  const months = [];
+  for (let i = 5; i >= 0; i--) months.push(localKey(new Date(now.getFullYear(), now.getMonth() - i, 1)));
+  const agg = {};
+  months.forEach((m) => (agg[m] = { in: 0, out: 0, money: 0 }));
+  for (const c of DATA.chips) {
+    const k = monthKey(c.date);
+    if (!agg[k]) continue;
+    if (c.delta >= 0) agg[k].in += c.delta;
+    else { agg[k].out += -c.delta; agg[k].money += c.money || 0; }
+  }
+  $("statIn").textContent = fmt(agg[cur].in, 0);
+  $("statOut").textContent = fmt(agg[cur].out, 0);
+  $("statMoney").textContent = fmt(agg[cur].money, 2) + " €";
+
+  const max = Math.max(1, ...months.map((m) => Math.max(agg[m].in, agg[m].out)));
+  const W = 340, base = 140, gw = (W - 24) / 6;
+  let svg = '<svg viewBox="0 0 ' + W + ' 170" xmlns="http://www.w3.org/2000/svg">';
+  months.forEach((m, i) => {
+    const x0 = 12 + i * gw;
+    const hi = (agg[m].in / max) * 110, ho = (agg[m].out / max) * 110;
+    svg += '<rect x="' + (x0 + 4).toFixed(1) + '" y="' + (base - hi).toFixed(1) + '" width="16" height="' + Math.max(hi, 1.5).toFixed(1) + '" rx="4" fill="#34c77b"><title>+' + fmt(agg[m].in, 0) + '</title></rect>';
+    svg += '<rect x="' + (x0 + 24).toFixed(1) + '" y="' + (base - ho).toFixed(1) + '" width="16" height="' + Math.max(ho, 1.5).toFixed(1) + '" rx="4" fill="#ff5d6c"><title>−' + fmt(agg[m].out, 0) + '</title></rect>';
+    svg += '<text x="' + (x0 + 22).toFixed(1) + '" y="158" font-size="10" fill="#8b95a8" text-anchor="middle">' + monthLabel(m) + '</text>';
+  });
+  svg += '<line x1="8" y1="' + base + '" x2="' + (W - 8) + '" y2="' + base + '" stroke="#2a3244"/></svg>';
+  $("chart").innerHTML = svg;
+
+  const tbl = $("monthTable");
+  tbl.innerHTML = "";
+  [...months].reverse().forEach((m) => {
+    const row = document.createElement("div");
+    row.className = "monthrow";
+    const a = document.createElement("span");
+    a.className = "m";
+    a.textContent = monthLabel(m) + " " + m.slice(0, 4);
+    const b = document.createElement("span");
+    b.textContent = "+" + fmt(agg[m].in, 0) + " / −" + fmt(agg[m].out, 0) + " · " + fmt(agg[m].money, 2) + " €";
+    row.append(a, b);
+    tbl.appendChild(row);
+  });
+
+  $("lblBuy").textContent = "Prix auquel je touche 1 " + U() + " (€)";
+  $("lblSell").textContent = "Prix de revente 1 " + U() + " (€)";
+  $("lblQty").textContent = "Quantité écoulée (" + U() + ")";
+  const s = DATA.settings;
+  $("calcBuy").value = s.buy || "";
+  $("calcSell").value = s.sell || "";
+  $("calcFees").value = s.fees || "";
+  $("calcQty").value = s.qty === "" || s.qty === undefined ? agg[cur].out : s.qty;
+  computeCalc();
+}
+
+function computeCalc() {
+  const buy = parseAmount($("calcBuy").value) || 0;
+  const sell = parseAmount($("calcSell").value) || 0;
+  const fees = parseAmount($("calcFees").value) || 0;
+  const qty = parseAmount($("calcQty").value) || 0;
+  const s = DATA.settings;
+  s.buy = buy; s.sell = sell; s.fees = fees; s.qty = qty;
+  const recette = qty * sell, cout = qty * buy, brut = recette - cout;
+  const frais = brut * (fees / 100), reel = brut - frais;
+  const out = $("calcOut");
+  out.innerHTML = "";
+  const lines = [
+    ["Recette totale", fmt(recette, 2) + " €"],
+    ["Coût", fmt(cout, 2) + " €"],
+    ["Bénéfice brut", fmt(brut, 2) + " €"],
+    ["Frais (" + fmt(fees, 2) + " %)", "− " + fmt(frais, 2) + " €"],
+  ];
+  for (const [k, v] of lines) {
+    const l = document.createElement("div");
+    l.className = "calc-line";
+    const a = document.createElement("span"); a.textContent = k;
+    const b = document.createElement("b"); b.textContent = v;
+    l.append(a, b);
+    out.appendChild(l);
+  }
+  const l = document.createElement("div");
+  l.className = "calc-line total";
+  const a = document.createElement("span"); a.textContent = "Bénéfice réel";
+  const b = document.createElement("b");
+  b.textContent = fmt(reel, 2) + " €";
+  b.style.color = reel >= 0 ? "var(--green)" : "var(--red)";
+  l.append(a, b);
+  out.appendChild(l);
+}
+
+["calcBuy", "calcSell", "calcFees", "calcQty"].forEach((id) => {
+  $(id).addEventListener("input", computeCalc);
+  $(id).addEventListener("change", () => persist());
+});
 
 /* ================= Réglages ================= */
 $("changeCodeBtn").addEventListener("click", () => {
@@ -632,6 +800,14 @@ $("changeCodeBtn").addEventListener("click", () => {
   });
 });
 
+$("saveUnitBtn").addEventListener("click", async () => {
+  const v = $("setUnit").value.trim();
+  DATA.settings.unit = v || "chips";
+  await persist();
+  applyUnit(); renderStats(); renderSettingsTotals();
+  $("settingsMsg").textContent = "Nom enregistré ✔";
+});
+
 $("exportBtn").addEventListener("click", async () => {
   const blob = localStorage.getItem(LS_BLOB) || "";
   try {
@@ -655,6 +831,7 @@ $("importBtn").addEventListener("click", () => {
       const data = JSON.parse(await aesDecrypt(KEY, $("mPayload").value.trim()));
       if (!data || !Array.isArray(data.entries) || !Array.isArray(data.chips)) throw 0;
       DATA = data;
+      normalizeData();
       await persist(); renderAll(); closeModal();
       $("settingsMsg").textContent = "Sauvegarde restaurée ✔";
     } catch {

@@ -5,6 +5,9 @@ Application **100 % locale et chiffrée** pour suivre :
 - 💰 ce qu'**on me doit** (créances),
 - 🎰 le nombre de **chips restants** (avec historique des mouvements).
 - 💶 les **remboursements** : par personne, combien j'ai rendu et combien on m'a rendu (partiel ou total).
+- 📊 un onglet **Bilan** : graphique des 6 derniers mois (récupérés / écoulés), argent reçu ce mois-ci,
+  et calculateur de **bénéfice réel** (prix d'acquisition, prix de revente, % de frais à déduire).
+- ✏️ le mot « chips » est **renommable** dans Réglages (jetons, cartes, etc.).
 
 Aucune donnée ne quitte l'appareil : tout est chiffré en **AES-256-GCM** avec une clé
 dérivée de votre code (PBKDF2, 310 000 itérations) et stockée dans le navigateur.
@@ -25,8 +28,10 @@ d'ouvrir l'app sans le code, et elle se verrouille automatiquement dès qu'on la
   Le bouton **💶** enregistre un remboursement partiel (« j'ai rendu » / « on m'a rendu »),
   **✓** marque la dette comme entièrement réglée, **🗑** supprime.
   Un résumé **Par personne** affiche pour chaque nom le total rendu/reçu et ce qui reste.
-- **Chips** : bouton **+** pour ajouter (＋) ou retirer (−) des chips, avec note.
-  Le solde après chaque mouvement est affiché dans l'historique.
+- **Chips** : bouton **+** pour ajouter (＋) ou retirer (−) des chips, avec note et montant
+  d'argent encaissé/dépensé (optionnel). Le solde après chaque mouvement est affiché.
+- **Bilan** : statistiques du mois, graphique sur 6 mois et calculateur de bénéfice réel
+  (recette − coût − pourcentage de frais). Les paramètres du calcul sont mémorisés.
 - **Réglages** : changer le code, exporter/importer une sauvegarde chiffrée
   (presse-papiers), tout effacer.
 
