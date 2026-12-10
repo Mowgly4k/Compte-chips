@@ -5,6 +5,12 @@ Application **100 % locale et chiffrée** pour suivre :
 - 💰 ce qu'**on me doit** (créances),
 - 🎰 le nombre de **chips restants** (avec historique des mouvements).
 - 💶 les **remboursements** : par personne, combien j'ai rendu et combien on m'a rendu (partiel ou total).
+- 🧮 un onglet **Calc** : calculatrice simple (＋ − × ÷, %, ±), sans historique.
+- 💳 les **dettes et créances acceptent plusieurs devises** (€, chips, soda…) : chaque
+  entrée a sa devise, les remboursements se déduisent dans cette devise et les totaux
+  sont affichés par devise (ex. « 680,00 € · 15 chips »).
+- ➕ les mouvements de chips acceptent **plusieurs devises en une fois** (ex. +20 chips
+  et +15 soda en un seul enregistrement), créées à l'infini.
 - 📊 un onglet **Bilan** : graphique des 6 derniers mois (récupérés / écoulés), argent reçu ce mois-ci,
   et calculateur de **bénéfice réel** (prix d'acquisition, prix de revente, % de frais à déduire).
 - 🔓 **Face ID / Touch ID** (optionnel) : dans Réglages, « Activer Face ID » crée une clé

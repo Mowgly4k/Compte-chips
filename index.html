@@ -113,6 +113,17 @@
   .flabel{display:block;color:var(--muted);font-size:13px;margin:10px 0 6px;}
   .filter-wrap{margin-bottom:12px;}
   select.field{text-align:left;letter-spacing:normal;-webkit-appearance:none;appearance:none;}
+  .persons .psum{white-space:normal;text-align:right;}
+  .mline{display:flex;gap:8px;margin-bottom:8px;}
+  .mline .field{margin-bottom:0;padding:12px 10px;}
+  .mline .field:first-child{flex:2;}
+  .mline .field:last-child{flex:1;text-align:right;}
+  .calc-display{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px;font-size:32px;font-weight:600;text-align:right;min-height:64px;word-break:break-all;margin-bottom:12px;}
+  .calc-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;}
+  .calc-grid button{padding:16px 0;font-size:20px;border-radius:12px;border:1px solid var(--line);background:var(--card2);color:var(--txt);cursor:pointer;}
+  .calc-grid button:active{opacity:.7;}
+  .calc-grid button.op{background:rgba(91,140,255,.15);border-color:var(--accent);}
+  .calc-grid button.eq{background:var(--accent);color:#fff;border-color:var(--accent);}
   #chart svg{width:100%;height:auto;display:block;}
   .monthrow{display:flex;justify-content:space-between;font-size:12.5px;color:var(--muted);padding:5px 0;border-bottom:1px solid var(--line);}
   .monthrow:last-child{border-bottom:none;}
@@ -190,6 +201,7 @@
     <button data-page="owedto">On me doit</button>
     <button data-page="chips" id="tabChips">Chips</button>
     <button data-page="stats">Bilan</button>
+    <button data-page="calc">Calc</button>
     <button data-page="settings">Réglages</button>
   </nav>
 
@@ -217,6 +229,32 @@
       </div>
       <div class="filter-wrap"><select class="field" id="chipFilter"></select></div>
       <div id="listChips"></div>
+    </section>
+
+    <section class="page" id="page-calc">
+      <div class="calc-display" id="calcDisplay">0</div>
+      <div class="calc-grid">
+        <button data-k="C">C</button>
+        <button data-k="⌫">⌫</button>
+        <button data-k="%">%</button>
+        <button class="op" data-k="÷">÷</button>
+        <button data-k="7">7</button>
+        <button data-k="8">8</button>
+        <button data-k="9">9</button>
+        <button class="op" data-k="×">×</button>
+        <button data-k="4">4</button>
+        <button data-k="5">5</button>
+        <button data-k="6">6</button>
+        <button class="op" data-k="−">−</button>
+        <button data-k="1">1</button>
+        <button data-k="2">2</button>
+        <button data-k="3">3</button>
+        <button class="op" data-k="+">+</button>
+        <button data-k="±">±</button>
+        <button data-k="0">0</button>
+        <button data-k=".">,</button>
+        <button class="eq" data-k="=">=</button>
+      </div>
     </section>
 
     <section class="page" id="page-stats">
@@ -398,6 +436,7 @@ function normalizeData() {
   DATA.entries.forEach((e) => { e.repaid = e.repaid || 0; });
   DATA.settings = Object.assign({ unit: "chips", buy: 0, sell: 0, fees: 0, qty: "" }, DATA.settings || {});
   DATA.chips.forEach((c) => { c.person = c.person || "—"; c.unit = c.unit || DATA.settings.unit || "chips"; });
+  DATA.entries.forEach((e) => { e.unit = e.unit || "€"; });
 }
 
 /* ================= UI : verrouillage ================= */
@@ -457,7 +496,7 @@ document.querySelectorAll("nav button").forEach((btn) => {
     btn.classList.add("active");
     document.querySelectorAll(".page").forEach((p) => p.classList.remove("active"));
     $("page-" + btn.dataset.page).classList.add("active");
-    $("fabBtn").style.display = btn.dataset.page === "settings" || btn.dataset.page === "stats" ? "none" : "";
+    $("fabBtn").style.display = ["settings", "stats", "calc"].includes(btn.dataset.page) ? "none" : "";
     currentPage = btn.dataset.page;
   });
 });
@@ -476,12 +515,19 @@ function renderAll() {
 }
 
 const remaining = (e) => Math.max(0, e.amount - (e.repaid || 0));
+const fmtAmt = (v, u) => (u === "€" ? fmt(v, 2) + " €" : fmt(v, 0) + " " + u);
 
 function renderDebts(kind) {
   const listEl = kind === "owedby" ? $("listOwedBy") : $("listOwedTo");
   const totalEl = kind === "owedby" ? $("totalOwedBy") : $("totalOwedTo");
   const entries = DATA.entries.filter((e) => e.kind === kind).sort((a, b) => b.date.localeCompare(a.date));
-  totalEl.textContent = fmt(entries.reduce((s, e) => s + (e.paid ? 0 : remaining(e)), 0), 2) + " €";
+  const byU = new Map();
+  for (const e of entries) {
+    if (e.paid) continue;
+    byU.set(e.unit, (byU.get(e.unit) || 0) + remaining(e));
+  }
+  const uparts = [...byU.entries()].sort((a, b) => (a[0] === "€" ? -1 : b[0] === "€" ? 1 : a[0].localeCompare(b[0])));
+  totalEl.textContent = uparts.length ? uparts.map(([u, v]) => fmtAmt(v, u)).join(" · ") : "0";
 
   listEl.innerHTML = "";
   if (!entries.length) {
@@ -492,8 +538,10 @@ function renderDebts(kind) {
   const byPerson = new Map();
   for (const e of entries) {
     const key = e.name.trim().toLowerCase();
-    if (!byPerson.has(key)) byPerson.set(key, { name: e.name.trim(), due: 0, repaid: 0 });
-    const p = byPerson.get(key);
+    if (!byPerson.has(key)) byPerson.set(key, { name: e.name.trim(), units: new Map() });
+    const m = byPerson.get(key).units;
+    if (!m.has(e.unit)) m.set(e.unit, { due: 0, repaid: 0 });
+    const p = m.get(e.unit);
     if (!e.paid) p.due += remaining(e);
     p.repaid += e.repaid || 0;
   }
@@ -502,7 +550,7 @@ function renderDebts(kind) {
   card.className = "persons";
   const title = document.createElement("div");
   title.className = "persons-title";
-  title.textContent = "Par personne";
+  title.textContent = "Par personne et devise";
   card.appendChild(title);
   for (const p of byPerson.values()) {
     const row = document.createElement("div");
@@ -511,11 +559,12 @@ function renderDebts(kind) {
     n.className = "pname"; n.textContent = p.name;
     const s = document.createElement("span");
     s.className = "psum";
-    const got = document.createElement("span");
-    got.className = "pos"; got.textContent = verb + " " + fmt(p.repaid, 2) + " €";
-    const rest = document.createElement("span");
-    rest.textContent = " · reste " + fmt(p.due, 2) + " €";
-    s.append(got, rest);
+    const segs = [];
+    for (const [u, pu] of p.units) {
+      if (pu.repaid > 0) segs.push(verb + " " + fmtAmt(pu.repaid, u));
+      if (pu.due > 0) segs.push("reste " + fmtAmt(pu.due, u));
+    }
+    s.textContent = segs.length ? segs.join(" · ") : "réglé ✔";
     row.append(n, s);
     card.appendChild(row);
   }
@@ -529,13 +578,14 @@ function renderDebts(kind) {
       '<div class="amount ' + (kind === "owedby" ? "neg" : "pos") + '"></div>';
     row.querySelector(".name").textContent = e.name;
     const bits = [dateFR(e.date)];
+    if (e.unit !== "€") bits.push(e.unit);
     if (e.note) bits.push(e.note);
-    if (!e.paid && e.repaid > 0) bits.push(verb + " " + fmt(e.repaid, 2) + " € sur " + fmt(e.amount, 2));
+    if (!e.paid && e.repaid > 0) bits.push(verb + " " + fmtAmt(e.repaid, e.unit) + " sur " + fmtAmt(e.amount, e.unit));
     if (e.paid) bits.push("réglé");
     row.querySelector(".meta").textContent = bits.join(" · ");
     const amt = row.querySelector(".amount");
-    if (e.paid) { amt.className = "amount muted"; amt.textContent = fmt(e.amount, 2) + " €"; }
-    else amt.textContent = fmt(remaining(e), 2) + " €";
+    if (e.paid) { amt.className = "amount muted"; amt.textContent = fmtAmt(e.amount, e.unit); }
+    else amt.textContent = fmtAmt(remaining(e), e.unit);
     if (!e.paid) {
       const repBtn = document.createElement("button");
       repBtn.className = "iconbtn"; repBtn.textContent = "💶"; repBtn.title = kind === "owedby" ? "J'ai rendu" : "On m'a rendu";
@@ -683,15 +733,19 @@ $("modalWrap").addEventListener("click", (e) => { if (e.target === $("modalWrap"
 
 $("fabBtn").addEventListener("click", () => {
   if (currentPage === "chips") return chipForm();
-  if (currentPage === "settings") return;
+  if (currentPage === "settings" || currentPage === "calc") return;
   return debtForm(currentPage);
 });
 
 function debtForm(kind) {
+  const units = [...new Set(["€"].concat(DATA.chips.map((c) => c.unit), DATA.entries.map((e) => e.unit || "€")))];
+  const esc = (v) => v.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;");
+  const opts = (arr) => arr.map((v) => '<option value="' + esc(v) + '"></option>').join("");
   openModal(
     "<h2>" + (kind === "owedby" ? "Nouvelle dette (je dois)" : "Nouvelle créance (on me doit)") + "</h2>" +
     '<label>Nom / qui</label><input class="field" id="mName" placeholder="Ex : Paul, tabac, loyer…">' +
-    '<label>Montant (€)</label><input class="field" id="mAmount" inputmode="decimal" placeholder="0,00">' +
+    '<label>Montant</label><input class="field" id="mAmount" inputmode="decimal" placeholder="0,00">' +
+    '<label>Devise</label><input class="field" id="mUnit" list="dlUnits" value="€"><datalist id="dlUnits">' + opts(units) + "</datalist>" +
     '<label>Note (optionnel)</label><input class="field" id="mNote" placeholder="Précision…">' +
     '<div class="actions"><button class="btn secondary" id="mCancel">Annuler</button><button class="btn" id="mSave">Enregistrer</button></div>'
   );
@@ -702,7 +756,8 @@ function debtForm(kind) {
     const amount = parseAmount($("mAmount").value);
     if (!name) return alert("Indiquez un nom.");
     if (amount === null || amount <= 0) return alert("Indiquez un montant valide.");
-    DATA.entries.push({ id: uid(), kind, name, amount, note: $("mNote").value.trim(), date: nowISO(), paid: false });
+    const unit = $("mUnit").value.trim() || "€";
+    DATA.entries.push({ id: uid(), kind, name, amount, unit, note: $("mNote").value.trim(), date: nowISO(), paid: false });
     await persist(); renderAll(); closeModal();
   });
 }
@@ -711,10 +766,10 @@ function repayForm(e) {
   openModal(
     "<h2>" + (e.kind === "owedby" ? "Ce que j'ai rendu" : "Ce qu'on m'a rendu") + "</h2>" +
     '<p class="hint" id="mHint"></p>' +
-    '<label>Montant (€)</label><input class="field" id="mAmount" inputmode="decimal" placeholder="0,00">' +
+    "<label>Montant (" + e.unit + ")</label><input class=\"field\" id=\"mAmount\" inputmode=\"decimal\" placeholder=\"0\">" +
     '<div class="actions"><button class="btn secondary" id="mCancel">Annuler</button><button class="btn" id="mSave">Enregistrer</button></div>'
   );
-  $("mHint").textContent = e.name + " · reste " + fmt(remaining(e), 2) + " €";
+  $("mHint").textContent = e.name + " · reste " + fmtAmt(remaining(e), e.unit);
   $("mAmount").focus();
   $("mCancel").addEventListener("click", closeModal);
   $("mSave").addEventListener("click", async () => {
@@ -734,39 +789,54 @@ function chipForm() {
   openModal(
     "<h2>Nouveau mouvement</h2>" +
     '<label>Personne</label><input class="field" id="mPerson" list="dlPersons" placeholder="— (général)" value="' + (chipFilter !== "all" ? esc(chipFilter) : "") + '"><datalist id="dlPersons">' + opts(persons) + "</datalist>" +
-    '<label>Devise</label><input class="field" id="mUnit" list="dlUnits" value="' + esc(U()) + '"><datalist id="dlUnits">' + opts(units) + "</datalist>" +
+    '<datalist id="dlUnits">' + opts(units) + "</datalist>" +
     '<div class="seg"><button id="segAdd" class="active">＋ Ajouter</button><button id="segRemove">− Retirer</button></div>' +
-    "<label>Nombre</label><input class=\"field\" id=\"mAmount\" inputmode=\"numeric\" placeholder=\"0\">" +
+    '<div id="mLines"></div>' +
+    '<button class="btn secondary" id="mAddLine" style="margin-bottom:12px">＋ Autre devise</button>' +
     '<label id="mMoneyLbl">Argent dépensé (€, optionnel)</label><input class="field" id="mMoney" inputmode="decimal" placeholder="0,00">' +
     '<label>Note (optionnel)</label><input class="field" id="mNote" placeholder="Ex : partie, vente…">' +
     '<div class="actions"><button class="btn secondary" id="mCancel">Annuler</button><button class="btn" id="mSave">Enregistrer</button></div>'
   );
   let sign = 1;
   const moneyLbl = () => { $("mMoneyLbl").textContent = sign > 0 ? "Argent dépensé (€, optionnel)" : "Argent encaissé (€, optionnel)"; };
+  const addLine = () => {
+    const div = document.createElement("div");
+    div.className = "mline";
+    div.innerHTML = '<input class="field" list="dlUnits" placeholder="devise" value="' + esc(U()) + '"><input class="field" inputmode="numeric" placeholder="0">';
+    $("mLines").appendChild(div);
+  };
+  addLine();
+  $("mAddLine").addEventListener("click", addLine);
   $("segAdd").addEventListener("click", () => { sign = 1; $("segAdd").classList.add("active"); $("segRemove").classList.remove("active"); moneyLbl(); });
   $("segRemove").addEventListener("click", () => { sign = -1; $("segRemove").classList.add("active"); $("segAdd").classList.remove("active"); moneyLbl(); });
-  $("mAmount").focus();
   $("mCancel").addEventListener("click", closeModal);
   $("mSave").addEventListener("click", async () => {
-    const amount = parseAmount($("mAmount").value);
-    if (amount === null || amount <= 0) return alert("Indiquez un nombre valide.");
-    const unit = $("mUnit").value.trim() || U();
+    const lines = [...$("mLines").children].map((d) => ({
+      unit: d.children[0].value.trim() || U(),
+      qty: parseAmount(d.children[1].value),
+    })).filter((l) => l.qty !== null && l.qty > 0);
+    if (!lines.length) return alert("Indiquez au moins une devise et un nombre valide.");
     const person = $("mPerson").value.trim() || "—";
-    const total = DATA.chips.filter((c) => c.unit === unit && c.person === person).reduce((s, c) => s + c.delta, 0);
-    if (sign < 0 && total - amount < 0) return alert("Impossible : " + (person === "—" ? "le solde général" : person) + " n'a que " + fmt(total, 0) + " " + unit + ".");
+    for (const l of lines) {
+      const total = DATA.chips.filter((c) => c.unit === l.unit && c.person === person).reduce((s, c) => s + c.delta, 0);
+      if (sign < 0 && total - l.qty < 0) return alert("Impossible : " + (person === "—" ? "le solde général" : person) + " n'a que " + fmt(total, 0) + " " + l.unit + ".");
+    }
     const money = parseAmount($("mMoney").value);
-    const entry = { id: uid(), delta: sign * Math.round(amount), person, unit, note: $("mNote").value.trim(), date: nowISO() };
-    if (money !== null && money > 0) entry.money = money;
-    DATA.chips.push(entry);
+    const note = $("mNote").value.trim();
+    const date = nowISO();
+    lines.forEach((l, i) => {
+      const entry = { id: uid(), delta: sign * Math.round(l.qty), person, unit: l.unit, note, date };
+      if (money !== null && money > 0 && i === 0) entry.money = money;
+      DATA.chips.push(entry);
+    });
     await persist(); renderAll(); closeModal();
   });
 }
 
 /* ================= Bilan ================= */
 function applyUnit() {
-  const u = cap(U());
-  $("tabChips").textContent = u;
-  $("chipsLabel").textContent = u + " restants";
+  $("tabChips").textContent = "Chips";
+  $("chipsLabel").textContent = "Solde";
 }
 
 function renderStats() {
@@ -1009,6 +1079,53 @@ $("faceIdBtn").addEventListener("click", async () => {
     return;
   }
   await enableFaceID();
+});
+
+/* ================= Calculatrice (sans historique) ================= */
+const calcState = { acc: null, op: null, cur: "0", fresh: true };
+
+function calcRender() { $("calcDisplay").textContent = calcState.cur; }
+function calcApply(a, op, b) {
+  let r = op === "+" ? a + b : op === "−" ? a - b : op === "×" ? a * b : b === 0 ? NaN : a / b;
+  if (isNaN(r) || !isFinite(r)) return "Erreur";
+  return String(parseFloat(r.toFixed(10)));
+}
+function calcKey(k) {
+  const s = calcState;
+  if (s.cur === "Erreur" && k !== "C") { s.cur = "0"; s.acc = null; s.op = null; s.fresh = true; }
+  if (k >= "0" && k <= "9") {
+    s.cur = s.fresh || s.cur === "0" ? k : s.cur + k;
+    s.fresh = false;
+  } else if (k === ".") {
+    if (s.fresh) { s.cur = "0."; s.fresh = false; }
+    else if (!s.cur.includes(".")) s.cur += ".";
+  } else if (k === "C") {
+    s.acc = null; s.op = null; s.cur = "0"; s.fresh = true;
+  } else if (k === "⌫") {
+    s.cur = s.cur.length > 1 ? s.cur.slice(0, -1) : "0";
+    if (s.cur === "-" || s.cur === "") s.cur = "0";
+  } else if (k === "±") {
+    if (s.cur !== "0") s.cur = s.cur.startsWith("-") ? s.cur.slice(1) : "-" + s.cur;
+  } else if (k === "%") {
+    s.cur = String(parseFloat(s.cur) / 100);
+  } else if (k === "=") {
+    if (s.op !== null && s.acc !== null) {
+      s.cur = calcApply(s.acc, s.op, parseFloat(s.cur));
+      s.acc = null; s.op = null; s.fresh = true;
+    }
+  } else {
+    const v = parseFloat(s.cur);
+    if (s.op !== null && s.acc !== null && !s.fresh) {
+      s.cur = calcApply(s.acc, s.op, v);
+      s.acc = parseFloat(s.cur);
+    } else s.acc = v;
+    s.op = k;
+    s.fresh = true;
+  }
+  calcRender();
+}
+document.querySelectorAll("#page-calc button[data-k]").forEach((btn) => {
+  btn.addEventListener("click", () => calcKey(btn.dataset.k));
 });
 
 /* ================= Réglages ================= */
