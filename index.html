@@ -1,0 +1,1374 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Atelier Déco">
+<meta name="theme-color" content="#0b0e14">
+<link rel="apple-touch-icon" href="icon.png">
+<link rel="manifest" href='data:application/manifest+json,{"name":"Atelier Déco","short_name":"Atelier Déco","start_url":"./","display":"standalone","background_color":"%230b0e14","theme_color":"%230b0e14","icons":[{"src":"icon.png","sizes":"180x180","type":"image/png"}]}'>
+<title>Atelier Déco</title>
+<style>
+  :root{
+    --txt:#f5f3ff; --muted:#a8a3cc;
+    --glass:rgba(255,255,255,.08); --glass2:rgba(255,255,255,.14);
+    --line:rgba(255,255,255,.16);
+    --accent:#8f7bff; --accent2:#ff6ec7;
+    --green:#3ddc97; --red:#ff6478; --amber:#ffd166;
+    --btn-grad:linear-gradient(135deg,#8f7bff,#ff6ec7);
+    --seg-active:rgba(143,123,255,.25);
+    --modal-bg:rgba(26,19,52,.88);
+    --shadow:0 14px 34px rgba(0,0,0,.35);
+  }
+  body.light{
+    --txt:#221f3a; --muted:#6f6b90;
+    --glass:rgba(255,255,255,.62); --glass2:rgba(255,255,255,.88);
+    --line:rgba(34,31,58,.14);
+    --accent:#6d5bff; --accent2:#e8449f;
+    --green:#0fa968; --red:#e5484d; --amber:#b47a00;
+    --seg-active:rgba(109,91,255,.18);
+    --modal-bg:rgba(250,248,255,.92);
+    --shadow:0 14px 34px rgba(90,70,170,.18);
+  }
+  *{box-sizing:border-box; -webkit-tap-highlight-color:transparent;}
+  html,body{margin:0;padding:0;height:100%;}
+  body{
+    font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Roboto,sans-serif;
+    -webkit-font-smoothing:antialiased; overscroll-behavior:none;
+    padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+    color:var(--txt); min-height:100%;
+    background:
+      radial-gradient(900px 600px at 115% -5%, rgba(143,123,255,.40), transparent 60%),
+      radial-gradient(800px 600px at -15% 105%, rgba(255,110,199,.32), transparent 60%),
+      radial-gradient(700px 500px at 50% 120%, rgba(56,189,248,.20), transparent 60%),
+      linear-gradient(160deg,#120e26,#1b1235 55%,#0e1526);
+    background-attachment:fixed;
+  }
+  body.light{
+    background:
+      radial-gradient(900px 600px at 115% -5%, rgba(143,123,255,.24), transparent 60%),
+      radial-gradient(800px 600px at -15% 105%, rgba(255,110,199,.20), transparent 60%),
+      radial-gradient(700px 500px at 50% 120%, rgba(56,189,248,.20), transparent 60%),
+      linear-gradient(160deg,#f0eeff,#ffeef7 55%,#e9f6ff);
+  }
+
+  /* ===== Visibilité des écrans : déco → verrou → app ===== */
+  #app{display:none; height:100%;}
+  body.ready #app{display:flex; flex-direction:column;}
+  #deco{display:none; min-height:100%;}
+  #lock{display:none;}
+  body:not(.ready):not(.knocked) #deco{display:block;}
+  body.knocked #lock{display:flex;}
+
+  .glassy{background:var(--glass); backdrop-filter:saturate(180%) blur(22px); -webkit-backdrop-filter:saturate(180%) blur(22px); border:1px solid var(--line);}
+
+  /* ===== Écran de verrouillage ===== */
+  #lock{
+    flex-direction:column; align-items:center; justify-content:center;
+    min-height:100vh; padding:24px; gap:0;
+  }
+  #lockCard{
+    width:100%; max-width:360px; padding:26px 22px; border-radius:28px;
+    background:var(--glass2); border:1px solid var(--line);
+    backdrop-filter:saturate(180%) blur(30px); -webkit-backdrop-filter:saturate(180%) blur(30px);
+    box-shadow:var(--shadow);
+    display:flex; flex-direction:column; align-items:center; gap:10px;
+  }
+  #lock .logo{
+    width:78px; height:78px; border-radius:24px; background:var(--btn-grad);
+    display:flex; align-items:center; justify-content:center; font-size:36px;
+    box-shadow:var(--shadow); margin-bottom:4px;
+  }
+  #lock h1{font-size:22px;margin:0;font-weight:800;}
+  #lock p{color:var(--muted);margin:0 0 8px;font-size:14px;text-align:center;}
+  .field{
+    width:100%; padding:14px 16px; border-radius:15px; border:1px solid var(--line);
+    background:var(--glass); backdrop-filter:blur(18px); -webkit-backdrop-filter:blur(18px);
+    color:var(--txt); font-size:17px; text-align:center; letter-spacing:2px; outline:none;
+  }
+  .field::placeholder{color:var(--muted);}
+  .field:focus{border-color:var(--accent);}
+  .btn{
+    width:100%; padding:14px 16px; border:none; border-radius:16px;
+    background:var(--btn-grad); color:#fff; font-size:17px; font-weight:700; cursor:pointer;
+    box-shadow:0 8px 24px rgba(143,123,255,.35);
+  }
+  .btn:active{opacity:.82; transform:scale(.99);}
+  .btn.secondary{background:var(--glass); color:var(--txt); border:1px solid var(--line); box-shadow:none; backdrop-filter:blur(18px); -webkit-backdrop-filter:blur(18px);}
+  .btn.danger{background:transparent; color:var(--red); border:1px solid var(--red); box-shadow:none;}
+  #lockErr{color:var(--red); font-size:14px; min-height:18px; text-align:center;}
+
+  /* ===== En-tête / navigation ===== */
+  header{display:flex; align-items:center; justify-content:space-between; padding:14px 16px 8px; gap:10px;}
+  header h1{
+    font-size:22px;margin:0;font-weight:800;
+    background:var(--btn-grad); -webkit-background-clip:text; background-clip:text; color:transparent;
+  }
+  header button{
+    background:var(--glass); border:1px solid var(--line); color:var(--txt);
+    border-radius:13px; padding:8px 12px; font-size:13px; cursor:pointer;
+    backdrop-filter:blur(18px); -webkit-backdrop-filter:blur(18px);
+  }
+  nav{
+    display:flex; gap:4px; padding:6px; margin:0 12px 12px;
+    background:var(--glass); border:1px solid var(--line); border-radius:19px;
+    backdrop-filter:saturate(180%) blur(22px); -webkit-backdrop-filter:saturate(180%) blur(22px);
+  }
+  nav button{
+    flex:1; padding:10px 2px; border:none; border-radius:14px; background:transparent;
+    color:var(--muted); font-size:12px; font-weight:700; cursor:pointer;
+  }
+  nav button.active{background:var(--seg-active); color:var(--txt);}
+  main{flex:1; overflow-y:auto; padding:0 16px 40px; -webkit-overflow-scrolling:touch;}
+  .page{display:none;}
+  .page.active{display:block;}
+
+  /* ===== Cartes & totaux ===== */
+  .total{
+    background:linear-gradient(135deg,rgba(143,123,255,.16),rgba(255,110,199,.10)), var(--glass);
+    backdrop-filter:saturate(180%) blur(22px); -webkit-backdrop-filter:saturate(180%) blur(22px);
+    border:1px solid var(--line); border-radius:22px; padding:18px; margin:6px 0 14px;
+    display:flex; flex-direction:column; gap:4px; box-shadow:var(--shadow);
+  }
+  .total .label{color:var(--muted); font-size:13px;}
+  .total .value{font-size:32px; font-weight:800; letter-spacing:.5px;}
+  .value.pos{color:var(--green);} .value.neg{color:var(--red);} .value.neutral{color:var(--amber);}
+
+  .row{
+    display:flex; align-items:center; gap:12px;
+    background:var(--glass); backdrop-filter:blur(20px); -webkit-backdrop-filter:blur(20px);
+    border:1px solid var(--line); border-radius:18px;
+    padding:13px 14px; margin-bottom:10px;
+  }
+  .row .info{flex:1; min-width:0;}
+  .row .name{font-size:16px; font-weight:700; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;}
+  .row .meta{color:var(--muted); font-size:12px; margin-top:2px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;}
+  .row .amount{font-size:17px; font-weight:800; white-space:nowrap;}
+  .amount.pos{color:var(--green);} .amount.neg{color:var(--red);}
+  .row.paid{opacity:.45;}
+  .iconbtn{
+    background:var(--glass2); border:1px solid var(--line); color:var(--txt);
+    width:38px; height:38px; border-radius:13px; font-size:16px; cursor:pointer; flex-shrink:0;
+    backdrop-filter:blur(14px); -webkit-backdrop-filter:blur(14px);
+  }
+  .iconbtn.del{color:var(--red);}
+  .empty{color:var(--muted); text-align:center; padding:30px 10px; font-size:14px;}
+
+  .fab{
+    position:fixed; right:20px; bottom:calc(24px + env(safe-area-inset-bottom));
+    width:62px; height:62px; border-radius:50%; border:none;
+    background:var(--btn-grad); color:#fff; font-size:30px; font-weight:300; cursor:pointer;
+    box-shadow:0 10px 28px rgba(143,123,255,.45); z-index:20;
+  }
+
+  /* ===== Modale ===== */
+  #modalWrap{
+    display:none; position:fixed; inset:0; background:rgba(8,5,20,.55); z-index:50;
+    align-items:flex-end; justify-content:center; backdrop-filter:blur(6px); -webkit-backdrop-filter:blur(6px);
+  }
+  #modalWrap.open{display:flex;}
+  #modal{
+    background:var(--modal-bg); backdrop-filter:saturate(180%) blur(30px); -webkit-backdrop-filter:saturate(180%) blur(30px);
+    border:1px solid var(--line); border-radius:26px 26px 0 0; width:100%; max-width:500px;
+    padding:20px 20px calc(20px + env(safe-area-inset-bottom));
+  }
+  @media(min-width:600px){
+    #modalWrap{align-items:center;}
+    #modal{border-radius:26px; max-width:420px;}
+  }
+  #modal h2{margin:0 0 14px; font-size:18px;}
+  #modal .field{max-width:none; text-align:left; margin-bottom:12px; letter-spacing:normal;}
+  #modal label{display:block; color:var(--muted); font-size:13px; margin-bottom:10px;}
+  #modal .actions{display:flex; gap:10px; margin-top:6px;}
+  #modal .actions .btn{max-width:none;}
+
+  textarea.field{height:74px; resize:none; font-family:inherit;}
+  select.field{appearance:none; -webkit-appearance:none;}
+  .seg{display:flex; gap:8px; margin-bottom:12px;}
+  .seg button{
+    flex:1; padding:10px; border-radius:13px; border:1px solid var(--line);
+    background:var(--glass); color:var(--muted); font-size:14px; font-weight:700; cursor:pointer;
+  }
+  .seg button.active{border-color:var(--accent); color:var(--txt); background:var(--seg-active);}
+  .hint{color:var(--muted); font-size:13px; line-height:1.5; margin:8px 0 16px;}
+
+  /* ===== Résumés par personne ===== */
+  .persons{background:var(--glass); border:1px solid var(--line); border-radius:18px; padding:12px 14px; margin-bottom:14px; backdrop-filter:blur(20px); -webkit-backdrop-filter:blur(20px);}
+  .persons-title{color:var(--muted); font-size:12px; text-transform:uppercase; letter-spacing:1px; margin-bottom:4px;}
+  .person-row{display:flex; justify-content:space-between; align-items:baseline; gap:10px; padding:7px 0; border-bottom:1px solid var(--line); font-size:14px;}
+  .person-row:last-child{border-bottom:none;}
+  .pname{font-weight:700; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;}
+  .psum{color:var(--muted); white-space:nowrap; font-size:13px;}
+  .persons .psum{white-space:normal; text-align:right;}
+  .psum .pos{color:var(--green);}
+  .amount.muted{color:var(--muted);}
+
+  /* ===== Bilan ===== */
+  .statrow{display:flex; gap:10px; margin-bottom:14px;}
+  .statrow .total{flex:1; margin:0; padding:14px;}
+  .statrow .value{font-size:24px;}
+  .chart-card{background:var(--glass); border:1px solid var(--line); border-radius:18px; padding:14px; margin-bottom:14px; backdrop-filter:blur(20px); -webkit-backdrop-filter:blur(20px);}
+  .flabel{display:block; color:var(--muted); font-size:13px; margin:10px 0 6px;}
+  .filter-wrap{margin-bottom:12px;}
+  select.field{text-align:left; letter-spacing:normal; -webkit-appearance:none; appearance:none;}
+  #chart svg{width:100%; height:auto; display:block;}
+  .monthrow{display:flex; justify-content:space-between; font-size:12.5px; color:var(--muted); padding:5px 0; border-bottom:1px solid var(--line);}
+  .monthrow:last-child{border-bottom:none;}
+  .monthrow .m{color:var(--txt); font-weight:700;}
+  .calc-out{margin-top:12px; border-top:1px solid var(--line); padding-top:10px;}
+  .calc-line{display:flex; justify-content:space-between; font-size:14px; padding:4px 0; color:var(--muted);}
+  .calc-line b{color:var(--txt);}
+  .calc-line.total{font-size:16px;}
+  .mline{display:flex; gap:8px; margin-bottom:8px;}
+  .mline .field{margin-bottom:0; padding:12px 10px;}
+  .mline .field:first-child{flex:2;}
+  .mline .field:last-child{flex:1; text-align:right;}
+
+  /* ===== Calculatrice ===== */
+  .calc-display{background:var(--glass); border:1px solid var(--line); border-radius:20px; padding:18px; font-size:32px; font-weight:700; text-align:right; min-height:64px; word-break:break-all; margin-bottom:12px; backdrop-filter:blur(20px); -webkit-backdrop-filter:blur(20px);}
+  .calc-grid{display:grid; grid-template-columns:repeat(4,1fr); gap:8px;}
+  .calc-grid button{
+    padding:16px 0; font-size:20px; border-radius:15px; border:1px solid var(--line);
+    background:var(--glass); color:var(--txt); cursor:pointer;
+    backdrop-filter:blur(16px); -webkit-backdrop-filter:blur(16px); font-weight:600;
+  }
+  .calc-grid button:active{opacity:.7; transform:scale(.96);}
+  .calc-grid button.op{background:var(--seg-active); border-color:var(--accent); color:var(--txt);}
+  .calc-grid button.eq{background:var(--btn-grad); color:#fff; border-color:transparent;}
+
+  /* ===== Façade déco ===== */
+  #deco{padding:18px 16px calc(90px + env(safe-area-inset-bottom));}
+  .deco-head{display:flex; align-items:center; gap:12px; margin-bottom:18px;}
+  #decoLogo{
+    width:46px; height:46px; border-radius:15px;
+    background:linear-gradient(135deg,#ffb56b,#ff5da2 60%,#8f7bff);
+    display:flex; align-items:center; justify-content:center; font-size:24px;
+    box-shadow:var(--shadow); cursor:pointer; flex-shrink:0; user-select:none;
+  }
+  .deco-title{font-size:22px; font-weight:800;}
+  .deco-sub{color:var(--muted); font-size:13px;}
+  .deco-search{
+    width:100%; padding:13px 16px; border-radius:16px; border:1px solid var(--line);
+    background:var(--glass); color:var(--muted); font-size:15px; margin-bottom:18px;
+    backdrop-filter:blur(20px); -webkit-backdrop-filter:blur(20px); outline:none;
+  }
+  .deco-sec{color:var(--muted); font-size:12px; font-weight:700; letter-spacing:1px; text-transform:uppercase; margin:0 0 10px;}
+  .deco-grid{display:grid; grid-template-columns:1fr 1fr; gap:12px;}
+  .deco-card{
+    border-radius:20px; overflow:hidden; background:var(--glass); border:1px solid var(--line);
+    backdrop-filter:blur(20px); -webkit-backdrop-filter:blur(20px); cursor:pointer;
+    transition:transform .12s ease;
+  }
+  .deco-card:active{transform:scale(.96);}
+  .deco-thumb{height:104px; display:flex; align-items:center; justify-content:center; font-size:40px;}
+  .deco-label{padding:10px 12px 12px;}
+  .deco-name{font-size:14px; font-weight:700;}
+  .deco-cat{color:var(--muted); font-size:12px; margin-top:2px;}
+  .deco-nav{
+    position:fixed; left:12px; right:12px; bottom:calc(10px + env(safe-area-inset-bottom));
+    display:flex; justify-content:space-around; padding:11px 6px; border-radius:22px;
+    background:var(--glass); border:1px solid var(--line); font-size:20px;
+    backdrop-filter:saturate(180%) blur(24px); -webkit-backdrop-filter:saturate(180%) blur(24px);
+  }
+  .deco-nav span{opacity:.5;} .deco-nav span:first-child{opacity:1;}
+  #decoTheme{background:var(--glass); border:1px solid var(--line); color:var(--txt); border-radius:13px; padding:8px 11px; font-size:16px; cursor:pointer;}
+</style>
+</head>
+<body>
+
+<!-- ============ FAÇADE : APP DE DÉCO ============ -->
+<div id="deco">
+  <div class="deco-head">
+    <div id="decoLogo">🛋️</div>
+    <div style="flex:1">
+      <div class="deco-title">Atelier Déco</div>
+      <div class="deco-sub">Inspiration pour votre intérieur</div>
+    </div>
+    <button id="decoTheme" title="Thème">☀️</button>
+  </div>
+  <input class="deco-search" readonly placeholder="🔍  Rechercher une inspiration">
+  <p class="deco-sec">Nouveautés</p>
+  <div class="deco-grid">
+    <div class="deco-card"><div class="deco-thumb" style="background:linear-gradient(135deg,#ffb56b,#ff5da2)">🛋️</div><div class="deco-label"><div class="deco-name">Salon cosy</div><div class="deco-cat">Salon · 24 idées</div></div></div>
+    <div class="deco-card"><div class="deco-thumb" style="background:linear-gradient(135deg,#4ade80,#0ea5e9)">🪴</div><div class="deco-label"><div class="deco-name">Verdure</div><div class="deco-cat">Plantes · 18 idées</div></div></div>
+    <div class="deco-card"><div class="deco-thumb" style="background:linear-gradient(135deg,#8f7bff,#38bdf8)">🖼️</div><div class="deco-label"><div class="deco-name">Mur galerie</div><div class="deco-cat">Murs · 31 idées</div></div></div>
+    <div class="deco-card"><div class="deco-thumb" style="background:linear-gradient(135deg,#f472b6,#fb923c)">💡</div><div class="deco-label"><div class="deco-name">Lumière douce</div><div class="deco-cat">Ambiance · 12 idées</div></div></div>
+    <div class="deco-card"><div class="deco-thumb" style="background:linear-gradient(135deg,#38bdf8,#a78bfa)">🧸</div><div class="deco-label"><div class="deco-name">Chambre douce</div><div class="deco-cat">Chambre · 9 idées</div></div></div>
+    <div class="deco-card"><div class="deco-thumb" style="background:linear-gradient(135deg,#fbbf24,#f472b6)">🕯️</div><div class="deco-label"><div class="deco-name">Table dressée</div><div class="deco-cat">Table · 14 idées</div></div></div>
+  </div>
+  <div class="deco-nav"><span>🏠</span><span>🛋️</span><span>❤️</span><span>⚙️</span></div>
+</div>
+
+<!-- ============ ÉCRAN DE VERROUILLAGE ============ -->
+<div id="lock">
+  <div id="lockCard">
+    <div class="logo">🔐</div>
+    <h1 id="lockTitle">Verrouillé</h1>
+    <p id="lockDesc">Entrez votre code pour accéder à vos comptes.</p>
+    <button class="btn" id="fidBtn" style="display:none">🔓 Déverrouiller avec Face ID</button>
+    <input class="field" id="codeInput" type="password" inputmode="text" autocomplete="off" autocapitalize="off" placeholder="Code">
+    <div id="lockErr"></div>
+    <button class="btn secondary" id="lockBtn">Continuer</button>
+    <button class="btn secondary" id="lockConfirmBtn" style="display:none">Valider le code</button>
+    <button class="btn danger" id="lockBack">← Retour</button>
+  </div>
+</div>
+
+<!-- ============ APPLICATION ============ -->
+<div id="app">
+  <header>
+    <h1>Atelier Déco</h1>
+    <button id="lockNowBtn">🔒 Verrouiller</button>
+  </header>
+  <nav>
+    <button data-page="owedby" class="active">Je dois</button>
+    <button data-page="owedto">On me doit</button>
+    <button data-page="chips" id="tabChips">Chips</button>
+    <button data-page="stats">Bilan</button>
+    <button data-page="calc">Calc</button>
+    <button data-page="settings">Réglages</button>
+  </nav>
+
+  <main>
+    <section class="page active" id="page-owedby">
+      <div class="total">
+        <div class="label">Total que je dois</div>
+        <div class="value neg" id="totalOwedBy">0,00</div>
+      </div>
+      <div id="listOwedBy"></div>
+    </section>
+
+    <section class="page" id="page-owedto">
+      <div class="total">
+        <div class="label">Total qu'on me doit</div>
+        <div class="value pos" id="totalOwedTo">0,00</div>
+      </div>
+      <div id="listOwedTo"></div>
+    </section>
+
+    <section class="page" id="page-chips">
+      <div class="total">
+        <div class="label" id="chipsLabel">Chips restants</div>
+        <div class="value neutral" id="totalChips">0</div>
+      </div>
+      <div class="filter-wrap"><select class="field" id="chipFilter"></select></div>
+      <div id="listChips"></div>
+    </section>
+
+    <section class="page" id="page-calc">
+      <div class="calc-display" id="calcDisplay">0</div>
+      <div class="calc-grid">
+        <button data-k="C">C</button>
+        <button data-k="⌫">⌫</button>
+        <button data-k="%">%</button>
+        <button class="op" data-k="÷">÷</button>
+        <button data-k="7">7</button>
+        <button data-k="8">8</button>
+        <button data-k="9">9</button>
+        <button class="op" data-k="×">×</button>
+        <button data-k="4">4</button>
+        <button data-k="5">5</button>
+        <button data-k="6">6</button>
+        <button class="op" data-k="−">−</button>
+        <button data-k="1">1</button>
+        <button data-k="2">2</button>
+        <button data-k="3">3</button>
+        <button class="op" data-k="+">+</button>
+        <button data-k="±">±</button>
+        <button data-k="0">0</button>
+        <button data-k=".">,</button>
+        <button class="eq" data-k="=">=</button>
+      </div>
+    </section>
+
+    <section class="page" id="page-stats">
+      <div class="statrow">
+        <div class="total"><div class="label" id="lblIn">Chips récupérés (mois)</div><div class="value pos" id="statIn">0</div></div>
+        <div class="total"><div class="label" id="lblOut">Chips écoulés (mois)</div><div class="value neg" id="statOut">0</div></div>
+        <div class="total"><div class="label">Argent reçu (mois)</div><div class="value neutral" id="statMoney">0 €</div></div>
+      </div>
+      <div class="chart-card">
+        <div class="persons-title">6 derniers mois</div>
+        <label class="flabel">Devise du graphique</label>
+        <select class="field" id="statsUnit"></select>
+        <div id="chart"></div>
+        <div id="monthTable"></div>
+      </div>
+      <div class="chart-card">
+        <div class="persons-title">Bénéfice réel</div>
+        <label class="flabel" id="lblBuy">Prix auquel je touche 1 chip (€)</label>
+        <input class="field" id="calcBuy" inputmode="decimal" placeholder="0,00">
+        <label class="flabel" id="lblSell">Prix de revente 1 chip (€)</label>
+        <input class="field" id="calcSell" inputmode="decimal" placeholder="0,00">
+        <label class="flabel">% à enlever (frais, commission…)</label>
+        <input class="field" id="calcFees" inputmode="decimal" placeholder="0">
+        <label class="flabel" id="lblQty">Quantité écoulée</label>
+        <input class="field" id="calcQty" inputmode="numeric" placeholder="0">
+        <div class="calc-out" id="calcOut"></div>
+      </div>
+    </section>
+
+    <section class="page" id="page-settings">
+      <div class="total">
+        <div class="label">Sécurité</div>
+        <div class="value" style="font-size:16px">Données chiffrées (AES-GCM)</div>
+      </div>
+      <p class="hint">Vos données sont chiffrées avec votre code et stockées uniquement sur cet appareil. Elles restent lisibles seulement après déverrouillage. Un verrouillage automatique se fait dès que vous quittez l'app.</p>
+      <label class="flabel">Devise par défaut (nouveaux mouvements et anciennes données)</label>
+      <input class="field" id="setUnit" maxlength="20" placeholder="chips">
+      <button class="btn secondary" id="saveUnitBtn" style="margin-bottom:10px">Enregistrer le nom</button>
+      <button class="btn secondary" id="themeBtn" style="margin-bottom:10px">Passer en thème clair</button>
+      <button class="btn secondary" id="faceIdBtn" style="margin-bottom:10px">Activer Face ID</button>
+      <button class="btn secondary" id="changeCodeBtn" style="margin-bottom:10px">Changer le code</button>
+      <button class="btn secondary" id="exportBtn" style="margin-bottom:10px">Exporter une sauvegarde chiffrée</button>
+      <button class="btn secondary" id="importBtn" style="margin-bottom:10px">Importer une sauvegarde</button>
+      <button class="btn danger" id="wipeBtn">Tout effacer</button>
+      <p class="hint" id="settingsMsg"></p>
+    </section>
+  </main>
+
+  <button class="fab" id="fabBtn">+</button>
+</div>
+
+<!-- ============ MODALE ============ -->
+<div id="modalWrap">
+  <div id="modal"></div>
+</div>
+
+<script>
+"use strict";
+
+/* ================= État ================= */
+let KEY = null;              // clé AES en mémoire uniquement
+let CODE = null;             // code en mémoire pendant la session (pour activer Face ID)
+let DATA = null;             // données déchiffrées
+const LS_SALT = "cc_salt", LS_AUTH = "cc_auth", LS_BLOB = "cc_blob";
+const $ = (id) => document.getElementById(id);
+
+const nowISO = () => new Date().toISOString();
+const uid = () => (crypto.randomUUID ? crypto.randomUUID() : Date.now() + "-" + Math.random().toString(36).slice(2));
+const fmt = (n, dec) => n.toLocaleString("fr-FR", { minimumFractionDigits: dec, maximumFractionDigits: dec });
+const parseAmount = (s) => {
+  const v = parseFloat(String(s).replace(/\s/g, "").replace(",", "."));
+  return isNaN(v) ? null : v;
+};
+const dateFR = (iso) => new Date(iso).toLocaleDateString("fr-FR", { day: "2-digit", month: "2-digit", year: "numeric" });
+const U = () => (DATA && DATA.settings && DATA.settings.unit) || "chips";
+const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
+const localKey = (d) => d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0");
+const monthKey = (iso) => localKey(new Date(iso));
+const monthLabel = (key) => {
+  const [y, m] = key.split("-").map(Number);
+  return new Date(y, m - 1, 1).toLocaleDateString("fr-FR", { month: "short" });
+};
+
+/* ================= Crypto ================= */
+const enc = new TextEncoder(), dec = new TextDecoder();
+const b64 = (buf) => btoa(String.fromCharCode(...new Uint8Array(buf)));
+const unb64 = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
+
+async function deriveKey(code, salt) {
+  const base = await crypto.subtle.importKey("raw", enc.encode(code), "PBKDF2", false, ["deriveKey"]);
+  return crypto.subtle.deriveKey(
+    { name: "PBKDF2", salt, iterations: 310000, hash: "SHA-256" },
+    base, { name: "AES-GCM", length: 256 }, false, ["encrypt", "decrypt"]
+  );
+}
+async function aesEncrypt(key, text) {
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const ct = await crypto.subtle.encrypt({ name: "AES-GCM", iv }, key, enc.encode(text));
+  return b64(iv) + ":" + b64(ct);
+}
+async function aesDecrypt(key, payload) {
+  const [ivB, ctB] = payload.split(":");
+  const pt = await crypto.subtle.decrypt({ name: "AES-GCM", iv: unb64(ivB) }, key, unb64(ctB));
+  return dec.decode(pt);
+}
+async function sha256Hex(text) {
+  const h = await crypto.subtle.digest("SHA-256", enc.encode(text));
+  return [...new Uint8Array(h)].map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+/* ================= Stockage chiffré ================= */
+async function persist() {
+  localStorage.setItem(LS_BLOB, await aesEncrypt(KEY, JSON.stringify(DATA)));
+}
+async function loadWithKey(key) {
+  const blob = localStorage.getItem(LS_BLOB);
+  if (!blob) return null;
+  return JSON.parse(await aesDecrypt(key, blob));
+}
+
+/* ================= Verrouillage ================= */
+let pendingCode = null;
+
+async function initLock() {
+  const saltHex = localStorage.getItem(LS_SALT);
+  if (!saltHex) {
+    $("lockTitle").textContent = "Définir un code";
+    $("lockDesc").innerHTML = "Choisissez un code (4 caractères minimum).<br>Il chiffre vos données et ne quitte jamais cet appareil.";
+    $("lockBtn").style.display = "";
+    $("lockConfirmBtn").style.display = "none";
+  } else {
+    $("lockTitle").textContent = "Verrouillé";
+    $("lockDesc").textContent = "Entrez votre code pour accéder à vos comptes.";
+    $("lockBtn").textContent = "Déverrouiller";
+  }
+  $("fidBtn").style.display = fidCreds().length ? "" : "none";
+  $("codeInput").value = "";
+  setTimeout(() => $("codeInput").focus(), 100);
+}
+
+async function unlock(code) {
+  const saltHex = localStorage.getItem(LS_SALT);
+  if (!saltHex) return false;
+  const key = await deriveKey(code, unb64(saltHex));
+  try {
+    const ok = await aesDecrypt(key, localStorage.getItem(LS_AUTH));
+    if (ok !== "ok") return false;
+    DATA = await loadWithKey(key);
+    if (!DATA) DATA = emptyData();
+    normalizeData();
+    KEY = key;
+    CODE = code;
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+async function createCode(code) {
+  const salt = crypto.getRandomValues(new Uint8Array(16));
+  const key = await deriveKey(code, salt);
+  localStorage.setItem(LS_SALT, b64(salt));
+  localStorage.setItem(LS_AUTH, await aesEncrypt(key, "ok"));
+  DATA = emptyData();
+  KEY = key;
+  CODE = code;
+  await persist();
+  return true;
+}
+
+function lock() {
+  KEY = null; DATA = null; CODE = null; pendingCode = null;
+  document.body.classList.remove("ready", "knocked");
+  initLock();
+}
+
+const emptyData = () => ({ v: 1, entries: [], chips: [], settings: { unit: "chips", buy: 0, sell: 0, fees: 0, qty: "" } });
+
+function normalizeData() {
+  DATA.entries.forEach((e) => { e.repaid = e.repaid || 0; });
+  DATA.settings = Object.assign({ unit: "chips", buy: 0, sell: 0, fees: 0, qty: "" }, DATA.settings || {});
+  DATA.chips.forEach((c) => { c.person = c.person || "—"; c.unit = c.unit || DATA.settings.unit || "chips"; });
+  DATA.entries.forEach((e) => { e.unit = e.unit || "€"; });
+}
+
+/* ================= UI : verrouillage ================= */
+$("lockBtn").addEventListener("click", async () => {
+  const code = $("codeInput").value;
+  const err = $("lockErr");
+  if (!localStorage.getItem(LS_SALT)) {
+    if (code.length < 4) { err.textContent = "Le code doit contenir au moins 4 caractères."; return; }
+    pendingCode = code;
+    $("lockTitle").textContent = "Confirmer le code";
+    $("lockDesc").textContent = "Saisissez à nouveau le même code.";
+    $("codeInput").value = ""; err.textContent = "";
+    $("lockBtn").style.display = "none";
+    $("lockConfirmBtn").style.display = "";
+    $("codeInput").focus();
+    return;
+  }
+  $("lockBtn").disabled = true;
+  if (await unlock(code)) {
+    document.body.classList.add("ready");
+    document.body.classList.remove("knocked");
+    renderAll();
+  } else {
+    err.textContent = "Code incorrect.";
+  }
+  $("lockBtn").disabled = false;
+  $("codeInput").value = "";
+  $("codeInput").focus();
+});
+
+$("lockConfirmBtn").addEventListener("click", async () => {
+  const err = $("lockErr");
+  if ($("codeInput").value !== pendingCode) {
+    err.textContent = "Les codes ne correspondent pas. Recommencez.";
+    pendingCode = null; $("codeInput").value = "";
+    $("lockTitle").textContent = "Définir un code";
+    $("lockBtn").style.display = ""; $("lockConfirmBtn").style.display = "none";
+    return;
+  }
+  await createCode(pendingCode);
+  pendingCode = null;
+  document.body.classList.add("ready");
+  renderAll();
+});
+$("codeInput").addEventListener("keydown", (e) => {
+  if (e.key === "Enter") (pendingCode ? $("lockConfirmBtn") : $("lockBtn")).click();
+});
+
+$("lockNowBtn").addEventListener("click", lock);
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden && KEY) lock();
+});
+
+/* ================= Navigation ================= */
+document.querySelectorAll("nav button").forEach((btn) => {
+  btn.addEventListener("click", () => {
+    document.querySelectorAll("nav button").forEach((b) => b.classList.remove("active"));
+    btn.classList.add("active");
+    document.querySelectorAll(".page").forEach((p) => p.classList.remove("active"));
+    $("page-" + btn.dataset.page).classList.add("active");
+    $("fabBtn").style.display = ["settings", "stats", "calc"].includes(btn.dataset.page) ? "none" : "";
+    currentPage = btn.dataset.page;
+  });
+});
+let currentPage = "owedby";
+let chipFilter = "all";
+let statsUnitFilter = "all";
+
+/* ================= Rendu ================= */
+function renderAll() {
+  applyUnit();
+  renderDebts("owedby");
+  renderDebts("owedto");
+  renderChips();
+  renderStats();
+  renderSettingsTotals();
+}
+
+const remaining = (e) => Math.max(0, e.amount - (e.repaid || 0));
+const fmtAmt = (v, u) => (u === "€" ? fmt(v, 2) + " €" : fmt(v, 0) + " " + u);
+
+function renderDebts(kind) {
+  const listEl = kind === "owedby" ? $("listOwedBy") : $("listOwedTo");
+  const totalEl = kind === "owedby" ? $("totalOwedBy") : $("totalOwedTo");
+  const entries = DATA.entries.filter((e) => e.kind === kind).sort((a, b) => b.date.localeCompare(a.date));
+  const byU = new Map();
+  for (const e of entries) {
+    if (e.paid) continue;
+    byU.set(e.unit, (byU.get(e.unit) || 0) + remaining(e));
+  }
+  const uparts = [...byU.entries()].sort((a, b) => (a[0] === "€" ? -1 : b[0] === "€" ? 1 : a[0].localeCompare(b[0])));
+  totalEl.textContent = uparts.length ? uparts.map(([u, v]) => fmtAmt(v, u)).join(" · ") : "0";
+
+  listEl.innerHTML = "";
+  if (!entries.length) {
+    listEl.innerHTML = '<div class="empty">Aucune entrée.<br>Appuyez sur + pour en ajouter.</div>';
+    return;
+  }
+
+  const byPerson = new Map();
+  for (const e of entries) {
+    const key = e.name.trim().toLowerCase();
+    if (!byPerson.has(key)) byPerson.set(key, { name: e.name.trim(), units: new Map() });
+    const m = byPerson.get(key).units;
+    if (!m.has(e.unit)) m.set(e.unit, { due: 0, repaid: 0 });
+    const p = m.get(e.unit);
+    if (!e.paid) p.due += remaining(e);
+    p.repaid += e.repaid || 0;
+  }
+  const verb = kind === "owedby" ? "rendu" : "reçu";
+  const card = document.createElement("div");
+  card.className = "persons";
+  const title = document.createElement("div");
+  title.className = "persons-title";
+  title.textContent = "Par personne et devise";
+  card.appendChild(title);
+  for (const p of byPerson.values()) {
+    const row = document.createElement("div");
+    row.className = "person-row";
+    const n = document.createElement("span");
+    n.className = "pname"; n.textContent = p.name;
+    const s = document.createElement("span");
+    s.className = "psum";
+    const segs = [];
+    for (const [u, pu] of p.units) {
+      if (pu.repaid > 0) segs.push(verb + " " + fmtAmt(pu.repaid, u));
+      if (pu.due > 0) segs.push("reste " + fmtAmt(pu.due, u));
+    }
+    s.textContent = segs.length ? segs.join(" · ") : "réglé ✔";
+    row.append(n, s);
+    card.appendChild(row);
+  }
+  listEl.appendChild(card);
+
+  for (const e of entries) {
+    const row = document.createElement("div");
+    row.className = "row" + (e.paid ? " paid" : "");
+    row.innerHTML =
+      '<div class="info"><div class="name"></div><div class="meta"></div></div>' +
+      '<div class="amount ' + (kind === "owedby" ? "neg" : "pos") + '"></div>';
+    row.querySelector(".name").textContent = e.name;
+    const bits = [dateFR(e.date)];
+    if (e.unit !== "€") bits.push(e.unit);
+    if (e.note) bits.push(e.note);
+    if (!e.paid && e.repaid > 0) bits.push(verb + " " + fmtAmt(e.repaid, e.unit) + " sur " + fmtAmt(e.amount, e.unit));
+    if (e.paid) bits.push("réglé");
+    row.querySelector(".meta").textContent = bits.join(" · ");
+    const amt = row.querySelector(".amount");
+    if (e.paid) { amt.className = "amount muted"; amt.textContent = fmtAmt(e.amount, e.unit); }
+    else amt.textContent = fmtAmt(remaining(e), e.unit);
+    if (!e.paid) {
+      const repBtn = document.createElement("button");
+      repBtn.className = "iconbtn"; repBtn.textContent = "💶"; repBtn.title = kind === "owedby" ? "J'ai rendu" : "On m'a rendu";
+      repBtn.addEventListener("click", () => repayForm(e));
+      row.appendChild(repBtn);
+    }
+    const payBtn = document.createElement("button");
+    payBtn.className = "iconbtn"; payBtn.textContent = e.paid ? "↩" : "✓"; payBtn.title = e.paid ? "Rouvrir" : "Marquer réglé";
+    payBtn.addEventListener("click", async () => {
+      if (e.paid) { e.paid = false; e.repaid = 0; }
+      else { e.paid = true; e.repaid = e.amount; }
+      await persist(); renderAll();
+    });
+    const delBtn = document.createElement("button");
+    delBtn.className = "iconbtn del"; delBtn.textContent = "🗑"; delBtn.title = "Supprimer";
+    delBtn.addEventListener("click", async () => {
+      if (!confirm("Supprimer « " + e.name + " » ?")) return;
+      DATA.entries = DATA.entries.filter((x) => x.id !== e.id);
+      await persist(); renderAll();
+    });
+    row.append(payBtn, delBtn);
+    listEl.appendChild(row);
+  }
+}
+
+function renderChips() {
+  const listEl = $("listChips");
+
+  const byUnit = new Map();
+  for (const c of DATA.chips) byUnit.set(c.unit, (byUnit.get(c.unit) || 0) + c.delta);
+  const parts = [...byUnit.entries()].filter(([, v]) => v !== 0);
+  $("totalChips").textContent = parts.length ? parts.map(([u, v]) => fmt(v, 0) + " " + u).join(" · ") : "0";
+
+  const byPU = new Map();
+  const persons = [];
+  for (const c of DATA.chips) {
+    if (!byPU.has(c.person)) { byPU.set(c.person, new Map()); persons.push(c.person); }
+    const m = byPU.get(c.person);
+    m.set(c.unit, (m.get(c.unit) || 0) + c.delta);
+  }
+  listEl.innerHTML = "";
+  const card = document.createElement("div");
+  card.className = "persons";
+  const title = document.createElement("div");
+  title.className = "persons-title";
+  title.textContent = "Par personne et devise";
+  card.appendChild(title);
+  if (!persons.length) {
+    const e = document.createElement("div");
+    e.className = "psum";
+    e.textContent = "Aucun " + U() + " pour l'instant.";
+    card.appendChild(e);
+  }
+  for (const p of persons.sort((a, b) => (a === "—" ? 1 : b === "—" ? -1 : a.localeCompare(b)))) {
+    const row = document.createElement("div");
+    row.className = "person-row";
+    const n = document.createElement("span");
+    n.className = "pname";
+    n.textContent = p === "—" ? "Général" : p;
+    const s = document.createElement("span");
+    s.className = "psum";
+    const vals = [...byPU.get(p).entries()].filter(([, v]) => v !== 0).map(([u, v]) => fmt(v, 0) + " " + u);
+    s.textContent = vals.length ? vals.join(" · ") : "0";
+    row.append(n, s);
+    card.appendChild(row);
+  }
+  listEl.appendChild(card);
+
+  const sel = $("chipFilter");
+  const cur = chipFilter;
+  sel.innerHTML = "";
+  const optAll = document.createElement("option");
+  optAll.value = "all";
+  optAll.textContent = "Tout le monde";
+  sel.appendChild(optAll);
+  for (const p of persons) {
+    if (p === "—") continue;
+    const o = document.createElement("option");
+    o.value = p;
+    o.textContent = p;
+    sel.appendChild(o);
+  }
+  sel.value = [...sel.options].some((o) => o.value === cur) ? cur : "all";
+  chipFilter = sel.value;
+
+  const chrono = [...DATA.chips].sort((a, b) => a.date.localeCompare(b.date));
+  const balances = new Map();
+  const run = new Map();
+  for (const c of chrono) {
+    const key = c.person + "\u0000" + c.unit;
+    run.set(key, (run.get(key) || 0) + c.delta);
+    balances.set(c.id, run.get(key));
+  }
+  const sorted = [...DATA.chips].sort((a, b) => b.date.localeCompare(a.date));
+  const filtered = chipFilter === "all" ? sorted : sorted.filter((c) => c.person === chipFilter);
+
+  if (!filtered.length) {
+    listEl.insertAdjacentHTML("beforeend", '<div class="empty">Aucun mouvement.<br>Appuyez sur + pour en ajouter.</div>');
+    return;
+  }
+  for (const c of filtered) {
+    const row = document.createElement("div");
+    row.className = "row";
+    row.innerHTML = '<div class="info"><div class="name"></div><div class="meta"></div></div><div class="amount"></div>';
+    row.querySelector(".name").textContent = (c.delta >= 0 ? "+" : "−") + " " + fmt(Math.abs(c.delta), 0) + " " + c.unit;
+    const bits = [];
+    if (chipFilter === "all" && c.person !== "—") bits.push(c.person);
+    bits.push(dateFR(c.date));
+    if (c.note) bits.push(c.note);
+    if (c.money) bits.push(c.delta >= 0 ? "dépensé " + fmt(c.money, 2) + " €" : "encaissé " + fmt(c.money, 2) + " €");
+    bits.push("solde : " + fmt(balances.get(c.id), 0) + " " + c.unit);
+    row.querySelector(".meta").textContent = bits.join(" · ");
+    const amt = row.querySelector(".amount");
+    amt.textContent = (c.delta >= 0 ? "+" : "−") + fmt(Math.abs(c.delta), 0);
+    amt.className = "amount " + (c.delta >= 0 ? "pos" : "neg");
+    const delBtn = document.createElement("button");
+    delBtn.className = "iconbtn del"; delBtn.textContent = "🗑"; delBtn.title = "Supprimer";
+    delBtn.addEventListener("click", async () => {
+      DATA.chips = DATA.chips.filter((x) => x.id !== c.id);
+      await persist(); renderAll();
+    });
+    row.appendChild(delBtn);
+    listEl.appendChild(row);
+  }
+}
+
+function renderSettingsTotals() {
+  const by = DATA.entries.filter((e) => e.kind === "owedby" && !e.paid).reduce((s, e) => s + remaining(e), 0);
+  const to = DATA.entries.filter((e) => e.kind === "owedto" && !e.paid).reduce((s, e) => s + remaining(e), 0);
+  const chips = DATA.chips.reduce((s, c) => s + c.delta, 0);
+  $("setUnit").value = DATA.settings.unit;
+  $("faceIdBtn").textContent = fidCreds().length ? "Désactiver Face ID" : "Activer Face ID";
+  $("settingsMsg").textContent =
+    "Je dois " + fmt(by, 2) + " € · On me doit " + fmt(to, 2) + " € · " + cap(U()) + " : " + fmt(chips, 0) +
+    " · Dernier enregistrement : " + (localStorage.getItem(LS_SALT) ? dateFR(nowISO()) : "—");
+}
+
+/* ================= Modale ================= */
+function openModal(html) {
+  $("modal").innerHTML = html;
+  $("modalWrap").classList.add("open");
+}
+function closeModal() { $("modalWrap").classList.remove("open"); }
+$("modalWrap").addEventListener("click", (e) => { if (e.target === $("modalWrap")) closeModal(); });
+
+$("fabBtn").addEventListener("click", () => {
+  if (currentPage === "chips") return chipForm();
+  if (currentPage === "settings" || currentPage === "calc") return;
+  return debtForm(currentPage);
+});
+
+function debtForm(kind) {
+  const units = [...new Set(["€"].concat(DATA.chips.map((c) => c.unit), DATA.entries.map((e) => e.unit || "€")))];
+  const esc = (v) => v.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;");
+  const opts = (arr) => arr.map((v) => '<option value="' + esc(v) + '"></option>').join("");
+  openModal(
+    "<h2>" + (kind === "owedby" ? "Nouvelle dette (je dois)" : "Nouvelle créance (on me doit)") + "</h2>" +
+    '<label>Nom / qui</label><input class="field" id="mName" placeholder="Ex : Paul, tabac, loyer…">' +
+    '<label>Montant</label><input class="field" id="mAmount" inputmode="decimal" placeholder="0,00">' +
+    '<label>Devise</label><input class="field" id="mUnit" list="dlUnits" value="€"><datalist id="dlUnits">' + opts(units) + "</datalist>" +
+    '<label>Note (optionnel)</label><input class="field" id="mNote" placeholder="Précision…">' +
+    '<div class="actions"><button class="btn secondary" id="mCancel">Annuler</button><button class="btn" id="mSave">Enregistrer</button></div>'
+  );
+  $("mName").focus();
+  $("mCancel").addEventListener("click", closeModal);
+  $("mSave").addEventListener("click", async () => {
+    const name = $("mName").value.trim();
+    const amount = parseAmount($("mAmount").value);
+    if (!name) return alert("Indiquez un nom.");
+    if (amount === null || amount <= 0) return alert("Indiquez un montant valide.");
+    const unit = $("mUnit").value.trim() || "€";
+    DATA.entries.push({ id: uid(), kind, name, amount, unit, note: $("mNote").value.trim(), date: nowISO(), paid: false });
+    await persist(); renderAll(); closeModal();
+  });
+}
+
+function repayForm(e) {
+  openModal(
+    "<h2>" + (e.kind === "owedby" ? "Ce que j'ai rendu" : "Ce qu'on m'a rendu") + "</h2>" +
+    '<p class="hint" id="mHint"></p>' +
+    "<label>Montant (" + e.unit + ")</label><input class=\"field\" id=\"mAmount\" inputmode=\"decimal\" placeholder=\"0\">" +
+    '<div class="actions"><button class="btn secondary" id="mCancel">Annuler</button><button class="btn" id="mSave">Enregistrer</button></div>'
+  );
+  $("mHint").textContent = e.name + " · reste " + fmtAmt(remaining(e), e.unit);
+  $("mAmount").focus();
+  $("mCancel").addEventListener("click", closeModal);
+  $("mSave").addEventListener("click", async () => {
+    const r = parseAmount($("mAmount").value);
+    if (r === null || r <= 0) return alert("Indiquez un montant valide.");
+    e.repaid = Math.min(e.amount, (e.repaid || 0) + r);
+    if (e.repaid >= e.amount - 0.004) e.paid = true;
+    await persist(); renderAll(); closeModal();
+  });
+}
+
+function chipForm() {
+  const units = [...new Set(DATA.chips.map((c) => c.unit).concat([U()]))];
+  const persons = [...new Set(DATA.chips.map((c) => c.person).filter((p) => p !== "—"))];
+  const esc = (v) => v.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;");
+  const opts = (arr) => arr.map((v) => '<option value="' + esc(v) + '"></option>').join("");
+  openModal(
+    "<h2>Nouveau mouvement</h2>" +
+    '<label>Personne</label><input class="field" id="mPerson" list="dlPersons" placeholder="— (général)" value="' + (chipFilter !== "all" ? esc(chipFilter) : "") + '"><datalist id="dlPersons">' + opts(persons) + "</datalist>" +
+    '<datalist id="dlUnits">' + opts(units) + "</datalist>" +
+    '<div class="seg"><button id="segAdd" class="active">＋ Ajouter</button><button id="segRemove">− Retirer</button></div>' +
+    '<div id="mLines"></div>' +
+    '<button class="btn secondary" id="mAddLine" style="margin-bottom:12px">＋ Autre devise</button>' +
+    '<label id="mMoneyLbl">Argent dépensé (€, optionnel)</label><input class="field" id="mMoney" inputmode="decimal" placeholder="0,00">' +
+    '<label>Note (optionnel)</label><input class="field" id="mNote" placeholder="Ex : partie, vente…">' +
+    '<div class="actions"><button class="btn secondary" id="mCancel">Annuler</button><button class="btn" id="mSave">Enregistrer</button></div>'
+  );
+  let sign = 1;
+  const moneyLbl = () => { $("mMoneyLbl").textContent = sign > 0 ? "Argent dépensé (€, optionnel)" : "Argent encaissé (€, optionnel)"; };
+  const addLine = () => {
+    const div = document.createElement("div");
+    div.className = "mline";
+    div.innerHTML = '<input class="field" list="dlUnits" placeholder="devise" value="' + esc(U()) + '"><input class="field" inputmode="numeric" placeholder="0">';
+    $("mLines").appendChild(div);
+  };
+  addLine();
+  $("mAddLine").addEventListener("click", addLine);
+  $("segAdd").addEventListener("click", () => { sign = 1; $("segAdd").classList.add("active"); $("segRemove").classList.remove("active"); moneyLbl(); });
+  $("segRemove").addEventListener("click", () => { sign = -1; $("segRemove").classList.add("active"); $("segAdd").classList.remove("active"); moneyLbl(); });
+  $("mCancel").addEventListener("click", closeModal);
+  $("mSave").addEventListener("click", async () => {
+    const lines = [...$("mLines").children].map((d) => ({
+      unit: d.children[0].value.trim() || U(),
+      qty: parseAmount(d.children[1].value),
+    })).filter((l) => l.qty !== null && l.qty > 0);
+    if (!lines.length) return alert("Indiquez au moins une devise et un nombre valide.");
+    const person = $("mPerson").value.trim() || "—";
+    for (const l of lines) {
+      const total = DATA.chips.filter((c) => c.unit === l.unit && c.person === person).reduce((s, c) => s + c.delta, 0);
+      if (sign < 0 && total - l.qty < 0) return alert("Impossible : " + (person === "—" ? "le solde général" : person) + " n'a que " + fmt(total, 0) + " " + l.unit + ".");
+    }
+    const money = parseAmount($("mMoney").value);
+    const note = $("mNote").value.trim();
+    const date = nowISO();
+    lines.forEach((l, i) => {
+      const entry = { id: uid(), delta: sign * Math.round(l.qty), person, unit: l.unit, note, date };
+      if (money !== null && money > 0 && i === 0) entry.money = money;
+      DATA.chips.push(entry);
+    });
+    await persist(); renderAll(); closeModal();
+  });
+}
+
+/* ================= Bilan ================= */
+function applyUnit() {
+  $("tabChips").textContent = "Chips";
+  $("chipsLabel").textContent = "Solde";
+}
+
+function renderStats() {
+  const now = new Date();
+  const cur = localKey(now);
+  const months = [];
+  for (let i = 5; i >= 0; i--) months.push(localKey(new Date(now.getFullYear(), now.getMonth() - i, 1)));
+  const units = [...new Set(DATA.chips.map((c) => c.unit))];
+  const su = $("statsUnit");
+  const curSU = statsUnitFilter;
+  su.innerHTML = "";
+  const oAll = document.createElement("option");
+  oAll.value = "all";
+  oAll.textContent = "Toutes les devises";
+  su.appendChild(oAll);
+  for (const un of units) {
+    const o = document.createElement("option");
+    o.value = un;
+    o.textContent = un;
+    su.appendChild(o);
+  }
+  su.value = [...su.options].some((o) => o.value === curSU) ? curSU : "all";
+  statsUnitFilter = su.value;
+  const unitLbl = statsUnitFilter === "all" ? cap(U()) : statsUnitFilter;
+  $("lblIn").textContent = unitLbl + " récupérés (mois)";
+  $("lblOut").textContent = unitLbl + " écoulés (mois)";
+
+  const agg = {};
+  months.forEach((m) => (agg[m] = { in: 0, out: 0, money: 0 }));
+  for (const c of DATA.chips) {
+    if (statsUnitFilter !== "all" && c.unit !== statsUnitFilter) continue;
+    const k = monthKey(c.date);
+    if (!agg[k]) continue;
+    if (c.delta >= 0) agg[k].in += c.delta;
+    else { agg[k].out += -c.delta; agg[k].money += c.money || 0; }
+  }
+  $("statIn").textContent = fmt(agg[cur].in, 0);
+  $("statOut").textContent = fmt(agg[cur].out, 0);
+  $("statMoney").textContent = fmt(agg[cur].money, 2) + " €";
+
+  const max = Math.max(1, ...months.map((m) => Math.max(agg[m].in, agg[m].out)));
+  const W = 340, base = 140, gw = (W - 24) / 6;
+  let svg = '<svg viewBox="0 0 ' + W + ' 170" xmlns="http://www.w3.org/2000/svg">';
+  months.forEach((m, i) => {
+    const x0 = 12 + i * gw;
+    const hi = (agg[m].in / max) * 110, ho = (agg[m].out / max) * 110;
+    svg += '<rect x="' + (x0 + 4).toFixed(1) + '" y="' + (base - hi).toFixed(1) + '" width="16" height="' + Math.max(hi, 1.5).toFixed(1) + '" rx="4" fill="#34c77b"><title>+' + fmt(agg[m].in, 0) + '</title></rect>';
+    svg += '<rect x="' + (x0 + 24).toFixed(1) + '" y="' + (base - ho).toFixed(1) + '" width="16" height="' + Math.max(ho, 1.5).toFixed(1) + '" rx="4" fill="#ff5d6c"><title>−' + fmt(agg[m].out, 0) + '</title></rect>';
+    svg += '<text x="' + (x0 + 22).toFixed(1) + '" y="158" font-size="10" fill="#8b95a8" text-anchor="middle">' + monthLabel(m) + '</text>';
+  });
+  svg += '<line x1="8" y1="' + base + '" x2="' + (W - 8) + '" y2="' + base + '" stroke="#2a3244"/></svg>';
+  $("chart").innerHTML = svg;
+
+  const tbl = $("monthTable");
+  tbl.innerHTML = "";
+  [...months].reverse().forEach((m) => {
+    const row = document.createElement("div");
+    row.className = "monthrow";
+    const a = document.createElement("span");
+    a.className = "m";
+    a.textContent = monthLabel(m) + " " + m.slice(0, 4);
+    const b = document.createElement("span");
+    b.textContent = "+" + fmt(agg[m].in, 0) + " / −" + fmt(agg[m].out, 0) + " · " + fmt(agg[m].money, 2) + " €";
+    row.append(a, b);
+    tbl.appendChild(row);
+  });
+
+  $("lblBuy").textContent = "Prix auquel je touche 1 " + U() + " (€)";
+  $("lblSell").textContent = "Prix de revente 1 " + U() + " (€)";
+  $("lblQty").textContent = "Quantité écoulée (" + U() + ")";
+  const s = DATA.settings;
+  $("calcBuy").value = s.buy || "";
+  $("calcSell").value = s.sell || "";
+  $("calcFees").value = s.fees || "";
+  $("calcQty").value = s.qty === "" || s.qty === undefined ? agg[cur].out : s.qty;
+  computeCalc();
+}
+
+function computeCalc() {
+  const buy = parseAmount($("calcBuy").value) || 0;
+  const sell = parseAmount($("calcSell").value) || 0;
+  const fees = parseAmount($("calcFees").value) || 0;
+  const qty = parseAmount($("calcQty").value) || 0;
+  const s = DATA.settings;
+  s.buy = buy; s.sell = sell; s.fees = fees; s.qty = qty;
+  const recette = qty * sell, cout = qty * buy, brut = recette - cout;
+  const frais = brut * (fees / 100), reel = brut - frais;
+  const out = $("calcOut");
+  out.innerHTML = "";
+  const lines = [
+    ["Recette totale", fmt(recette, 2) + " €"],
+    ["Coût", fmt(cout, 2) + " €"],
+    ["Bénéfice brut", fmt(brut, 2) + " €"],
+    ["Frais (" + fmt(fees, 2) + " %)", "− " + fmt(frais, 2) + " €"],
+  ];
+  for (const [k, v] of lines) {
+    const l = document.createElement("div");
+    l.className = "calc-line";
+    const a = document.createElement("span"); a.textContent = k;
+    const b = document.createElement("b"); b.textContent = v;
+    l.append(a, b);
+    out.appendChild(l);
+  }
+  const l = document.createElement("div");
+  l.className = "calc-line total";
+  const a = document.createElement("span"); a.textContent = "Bénéfice réel";
+  const b = document.createElement("b");
+  b.textContent = fmt(reel, 2) + " €";
+  b.style.color = reel >= 0 ? "var(--green)" : "var(--red)";
+  l.append(a, b);
+  out.appendChild(l);
+}
+
+["calcBuy", "calcSell", "calcFees", "calcQty"].forEach((id) => {
+  $(id).addEventListener("input", computeCalc);
+  $(id).addEventListener("change", () => persist());
+});
+
+/* ================= Face ID (passkey + PRF) ================= */
+const FID_SALT = enc.encode("comptes-chips-faceid");
+
+function b64url(buf) {
+  return btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+}
+function unb64url(s) {
+  let t = s.replace(/-/g, "+").replace(/_/g, "/");
+  while (t.length % 4) t += "=";
+  return unb64(t);
+}
+function fidStore() {
+  try { return JSON.parse(localStorage.getItem("cc_fid") || '{"creds":[]}'); } catch { return { creds: [] }; }
+}
+function fidSave(st) { localStorage.setItem("cc_fid", JSON.stringify(st)); }
+function fidCreds() { return fidStore().creds; }
+
+async function prfKeyFrom(assertion) {
+  const ext = assertion.getClientExtensionResults ? assertion.getClientExtensionResults() : (assertion.extensions || {});
+  const first = ext && ext.prf && ext.prf.results && ext.prf.results.first;
+  if (!first) return null;
+  return crypto.subtle.importKey("raw", first, "AES-GCM", false, ["encrypt", "decrypt"]);
+}
+
+function fidBaseCreate() {
+  return {
+    challenge: crypto.getRandomValues(new Uint8Array(32)),
+    rp: { id: location.hostname, name: "Atelier Déco" },
+    user: { id: crypto.getRandomValues(new Uint8Array(16)), name: "local", displayName: "Déverrouillage local" },
+    pubKeyCredParams: [{ type: "public-key", alg: -7 }, { type: "public-key", alg: -257 }],
+    authenticatorSelection: { authenticatorAttachment: "platform", userVerification: "required" },
+    timeout: 60000,
+  };
+}
+async function fidCreateCred() {
+  try {
+    const o = fidBaseCreate();
+    o.authenticatorSelection.residentKey = "discouraged";
+    o.extensions = { prf: {} };
+    return await navigator.credentials.create({ publicKey: o });
+  } catch (e1) {
+    return await navigator.credentials.create({ publicKey: fidBaseCreate() });
+  }
+}
+async function fidGetAssertion(allowList, needPrf) {
+  const build = (withPrf) => {
+    const o = {
+      challenge: crypto.getRandomValues(new Uint8Array(32)),
+      allowCredentials: allowList,
+      userVerification: "required",
+      timeout: 60000,
+    };
+    if (withPrf) o.extensions = { prf: { eval: { firstSalt: FID_SALT } } };
+    return o;
+  };
+  try {
+    return { assertion: await navigator.credentials.get({ publicKey: build(true) }), prf: true };
+  } catch (e1) {
+    if (!needPrf) throw e1;
+    return { assertion: await navigator.credentials.get({ publicKey: build(false) }), prf: false };
+  }
+}
+const FID_HELP = "Conditions : Safari ou l'app installée, iOS 18+, iCloud Keychain activé.";
+
+async function enableFaceID() {
+  if (!window.PublicKeyCredential || !navigator.credentials) return alert("Face ID web non disponible sur ce navigateur.\n" + FID_HELP);
+  if (!CODE) return alert("Déverrouillez d'abord avec votre code, puis réessayez.");
+  try {
+    const cred = await fidCreateCred();
+    const { assertion } = await fidGetAssertion([{ id: cred.rawId, type: "public-key" }], true);
+    const key = await prfKeyFrom(assertion);
+    if (!key) {
+      return alert("Votre iPhone n'expose pas la clé biométrique chiffrée (PRF).\nLe déverrouillage Face ID nécessite iOS 18 ou plus récent.\nVotre code continue de fonctionner normalement.");
+    }
+    const st = fidStore();
+    const id = b64url(cred.rawId);
+    st.creds = st.creds.filter((c) => c.id !== id);
+    st.creds.push({ id, blob: await aesEncrypt(key, CODE) });
+    fidSave(st);
+    renderSettingsTotals();
+    $("settingsMsg").textContent = "Face ID activé ✔ (visible au prochain verrouillage)";
+  } catch (e) {
+    if (e && e.name === "NotAllowedError") return;
+    alert("Impossible d'activer Face ID : " + ((e && (e.message || e.name)) || "erreur") + ".\n" + FID_HELP);
+  }
+}
+
+async function unlockWithFaceID() {
+  try {
+    const st = fidStore();
+    if (!st.creds.length) return;
+    const { assertion } = await fidGetAssertion(
+      st.creds.map((c) => ({ id: unb64url(c.id), type: "public-key" })),
+      true
+    );
+    const key = await prfKeyFrom(assertion);
+    if (!key) return alert("Déverrouillage biométrique chiffré indisponible (iOS 18+ requis). Utilisez votre code.");
+    const id = b64url(assertion.rawId);
+    for (const c of st.creds) {
+      if (c.id !== id) continue;
+      const code = await aesDecrypt(key, c.blob);
+      if (await unlock(code)) {
+        document.body.classList.add("ready");
+        document.body.classList.remove("knocked");
+        renderAll();
+        return;
+      }
+    }
+    $("lockErr").textContent = "Face ID validé mais clé biométrique invalide — utilisez votre code.";
+  } catch (e) {
+    if (e && e.name === "NotAllowedError") return;
+    $("lockErr").textContent = "Face ID indisponible : " + ((e && (e.message || e.name)) || "erreur") + ".";
+  }
+}
+
+$("fidBtn").addEventListener("click", unlockWithFaceID);
+$("faceIdBtn").addEventListener("click", async () => {
+  if (fidCreds().length) {
+    if (!confirm("Désactiver le déverrouillage Face ID ?")) return;
+    fidSave({ creds: [] });
+    renderSettingsTotals();
+    $("settingsMsg").textContent = "Face ID désactivé ✔";
+    return;
+  }
+  await enableFaceID();
+});
+
+/* ================= Calculatrice (sans historique) ================= */
+const calcState = { acc: null, op: null, cur: "0", fresh: true };
+
+function calcRender() { $("calcDisplay").textContent = calcState.cur; }
+function calcApply(a, op, b) {
+  let r = op === "+" ? a + b : op === "−" ? a - b : op === "×" ? a * b : b === 0 ? NaN : a / b;
+  if (isNaN(r) || !isFinite(r)) return "Erreur";
+  return String(parseFloat(r.toFixed(10)));
+}
+function calcKey(k) {
+  const s = calcState;
+  if (s.cur === "Erreur" && k !== "C") { s.cur = "0"; s.acc = null; s.op = null; s.fresh = true; }
+  if (k >= "0" && k <= "9") {
+    s.cur = s.fresh || s.cur === "0" ? k : s.cur + k;
+    s.fresh = false;
+  } else if (k === ".") {
+    if (s.fresh) { s.cur = "0."; s.fresh = false; }
+    else if (!s.cur.includes(".")) s.cur += ".";
+  } else if (k === "C") {
+    s.acc = null; s.op = null; s.cur = "0"; s.fresh = true;
+  } else if (k === "⌫") {
+    s.cur = s.cur.length > 1 ? s.cur.slice(0, -1) : "0";
+    if (s.cur === "-" || s.cur === "") s.cur = "0";
+  } else if (k === "±") {
+    if (s.cur !== "0") s.cur = s.cur.startsWith("-") ? s.cur.slice(1) : "-" + s.cur;
+  } else if (k === "%") {
+    s.cur = String(parseFloat(s.cur) / 100);
+  } else if (k === "=") {
+    if (s.op !== null && s.acc !== null) {
+      s.cur = calcApply(s.acc, s.op, parseFloat(s.cur));
+      s.acc = null; s.op = null; s.fresh = true;
+    }
+  } else {
+    const v = parseFloat(s.cur);
+    if (s.op !== null && s.acc !== null && !s.fresh) {
+      s.cur = calcApply(s.acc, s.op, v);
+      s.acc = parseFloat(s.cur);
+    } else s.acc = v;
+    s.op = k;
+    s.fresh = true;
+  }
+  calcRender();
+}
+document.querySelectorAll("#page-calc button[data-k]").forEach((btn) => {
+  btn.addEventListener("click", () => calcKey(btn.dataset.k));
+});
+
+/* ================= Réglages ================= */
+$("changeCodeBtn").addEventListener("click", () => {
+  openModal(
+    "<h2>Changer le code</h2>" +
+    '<label>Code actuel</label><input class="field" id="mOld" type="password">' +
+    '<label>Nouveau code (4 min.)</label><input class="field" id="mNew" type="password">' +
+    '<div class="actions"><button class="btn secondary" id="mCancel">Annuler</button><button class="btn" id="mSave">Valider</button></div>'
+  );
+  $("mCancel").addEventListener("click", closeModal);
+  $("mSave").addEventListener("click", async () => {
+    if (!(await unlock($("mOld").value))) return alert("Code actuel incorrect.");
+    const nc = $("mNew").value;
+    if (nc.length < 4) return alert("Le nouveau code doit contenir au moins 4 caractères.");
+    const salt = crypto.getRandomValues(new Uint8Array(16));
+    const key = await deriveKey(nc, salt);
+    localStorage.setItem(LS_SALT, b64(salt));
+    localStorage.setItem(LS_AUTH, await aesEncrypt(key, "ok"));
+    KEY = key;
+    CODE = nc;
+    await persist();
+    closeModal();
+    $("settingsMsg").textContent = "Code modifié ✔";
+  });
+});
+
+$("saveUnitBtn").addEventListener("click", async () => {
+  const v = $("setUnit").value.trim();
+  DATA.settings.unit = v || "chips";
+  await persist();
+  applyUnit(); renderStats(); renderSettingsTotals();
+  $("settingsMsg").textContent = "Nom enregistré ✔";
+});
+
+$("exportBtn").addEventListener("click", async () => {
+  const blob = localStorage.getItem(LS_BLOB) || "";
+  try {
+    await navigator.clipboard.writeText(blob);
+    $("settingsMsg").textContent = "Sauvegarde chiffrée copiée dans le presse-papiers ✔ Collez-la dans vos notes.";
+  } catch {
+    prompt("Copiez cette sauvegarde chiffrée :", blob);
+  }
+});
+
+$("importBtn").addEventListener("click", () => {
+  openModal(
+    "<h2>Importer une sauvegarde</h2>" +
+    '<p class="hint">Collez une sauvegarde chiffrée. Elle doit avoir été créée avec le même code.</p>' +
+    '<textarea class="field" id="mPayload" placeholder="Sauvegarde chiffrée…"></textarea>' +
+    '<div class="actions"><button class="btn secondary" id="mCancel">Annuler</button><button class="btn" id="mSave">Restaurer</button></div>'
+  );
+  $("mCancel").addEventListener("click", closeModal);
+  $("mSave").addEventListener("click", async () => {
+    try {
+      const data = JSON.parse(await aesDecrypt(KEY, $("mPayload").value.trim()));
+      if (!data || !Array.isArray(data.entries) || !Array.isArray(data.chips)) throw 0;
+      DATA = data;
+      normalizeData();
+      await persist(); renderAll(); closeModal();
+      $("settingsMsg").textContent = "Sauvegarde restaurée ✔";
+    } catch {
+      alert("Sauvegarde invalide ou code différent.");
+    }
+  });
+});
+
+$("wipeBtn").addEventListener("click", () => {
+  if (!confirm("Effacer TOUTES les données de cet appareil ? Cette action est irréversible.")) return;
+  localStorage.removeItem(LS_SALT); localStorage.removeItem(LS_AUTH); localStorage.removeItem(LS_BLOB); localStorage.removeItem("cc_fid");
+  lock();
+});
+
+$("chipFilter").addEventListener("change", () => { chipFilter = $("chipFilter").value; renderChips(); });
+$("statsUnit").addEventListener("change", () => { statsUnitFilter = $("statsUnit").value; renderStats(); });
+
+/* ================= Thème clair / sombre ================= */
+function applyTheme() {
+  const t = localStorage.getItem("cc_theme") || "dark";
+  document.body.classList.toggle("light", t === "light");
+  $("decoTheme").textContent = t === "light" ? "🌙" : "☀️";
+  $("themeBtn").textContent = t === "light" ? "Passer en thème sombre" : "Passer en thème clair";
+}
+function toggleTheme() {
+  localStorage.setItem("cc_theme", (localStorage.getItem("cc_theme") || "dark") === "dark" ? "light" : "dark");
+  applyTheme();
+}
+$("decoTheme").addEventListener("click", toggleTheme);
+$("themeBtn").addEventListener("click", toggleTheme);
+
+/* ================= Séquence secrète (façade déco) ================= */
+let knockTaps = 0, knockTimer = null;
+$("decoLogo").addEventListener("click", () => {
+  knockTaps++;
+  clearTimeout(knockTimer);
+  knockTimer = setTimeout(() => { knockTaps = 0; }, 3000);
+  if (knockTaps >= 5) {
+    knockTaps = 0;
+    document.body.classList.add("knocked");
+    initLock();
+  }
+});
+$("lockBack").addEventListener("click", () => {
+  document.body.classList.remove("knocked");
+  pendingCode = null;
+});
+applyTheme();
+
+/* ================= Démarrage ================= */
+if ("serviceWorker" in navigator && location.protocol === "https:") {
+  navigator.serviceWorker.register("sw.js").catch(() => {});
+}
+initLock();
+</script>
+</body>
+</html>
