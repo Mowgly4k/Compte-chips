@@ -6,11 +6,11 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="Comptes">
+<meta name="apple-mobile-web-app-title" content="Atelier Déco">
 <meta name="theme-color" content="#0b0e14">
 <link rel="apple-touch-icon" href="icon.png">
-<link rel="manifest" href='data:application/manifest+json,{"name":"Comptes & Chips","short_name":"Comptes","start_url":"./","display":"standalone","background_color":"%230b0e14","theme_color":"%230b0e14","icons":[{"src":"icon.png","sizes":"180x180","type":"image/png"}]}'>
-<title>Comptes &amp; Chips</title>
+<link rel="manifest" href='data:application/manifest+json,{"name":"Atelier Déco","short_name":"Atelier Déco","start_url":"./","display":"standalone","background_color":"%230b0e14","theme_color":"%230b0e14","icons":[{"src":"icon.png","sizes":"180x180","type":"image/png"}]}'>
+<title>Atelier Déco</title>
 <style>
   :root{
     --txt:#f5f3ff; --muted:#a8a3cc;
@@ -320,7 +320,7 @@
 <!-- ============ APPLICATION ============ -->
 <div id="app">
   <header>
-    <h1>Comptes &amp; Chips</h1>
+    <h1>Atelier Déco</h1>
     <button id="lockNowBtn">🔒 Verrouiller</button>
   </header>
   <nav>
@@ -1111,7 +1111,7 @@ async function prfKeyFrom(assertion) {
 function fidBaseCreate() {
   return {
     challenge: crypto.getRandomValues(new Uint8Array(32)),
-    rp: { id: location.hostname, name: "Comptes & Chips" },
+    rp: { id: location.hostname, name: "Atelier Déco" },
     user: { id: crypto.getRandomValues(new Uint8Array(16)), name: "local", displayName: "Déverrouillage local" },
     pubKeyCredParams: [{ type: "public-key", alg: -7 }, { type: "public-key", alg: -257 }],
     authenticatorSelection: { authenticatorAttachment: "platform", userVerification: "required" },
