@@ -1,1 +1,1 @@
-# Compte-chips
+# atelier-deco
