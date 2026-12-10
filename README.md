@@ -1,6 +1,10 @@
 # Comptes & Chips
 
-Application **100 % locale et chiffrée** pour suivre :
+Application **100 % locale et chiffrée** derrière une façade « Atelier Déco » :
+l'app s'ouvre sur une fausse app de décoration. **Tapez 5 fois sur le logo 🛋️ (en moins
+de 3 secondes)** pour faire apparaître l'écran de verrouillage, puis déverrouillez avec
+**Face ID** ou votre code. Thème clair ou sombre au choix (bouton ☀️/🌙). Interface
+« liquid glass » translucide façon app native iOS.
 - 💸 ce que **je dois** (dettes),
 - 💰 ce qu'**on me doit** (créances),
 - 🎰 le nombre de **chips restants** (avec historique des mouvements).

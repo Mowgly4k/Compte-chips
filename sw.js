@@ -1,5 +1,5 @@
 /* Service worker : cache hors ligne pour l'app Comptes & Chips */
-const CACHE = "comptes-chips-v3";
+const CACHE = "comptes-chips-v4";
 const ASSETS = ["./", "./index.html", "./icon.png"];
 
 self.addEventListener("install", (e) => {
