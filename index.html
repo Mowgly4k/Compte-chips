@@ -916,10 +916,11 @@ function chipForm() {
   const esc = (v) => v.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;");
   const opts = (arr) => arr.map((v) => '<option value="' + esc(v) + '"></option>').join("");
   openModal(
-    "<h2>Nouveau mouvement</h2>" +
-    '<label>Personne</label><input class="field" id="mPerson" list="dlPersons" placeholder="— (général)" value="' + (chipFilter !== "all" ? esc(chipFilter) : "") + '"><datalist id="dlPersons">' + opts(persons) + "</datalist>" +
-    '<datalist id="dlUnits">' + opts(units) + "</datalist>" +
+    "<h2 id=" + '"mTitle"' + ">Nouveau mouvement</h2>" +
     '<div class="seg"><button id="segAdd" class="active">＋ Ajouter</button><button id="segRemove">− Retirer</button></div>' +
+    '<label>Personne</label><input class="field" id="mPerson" list="dlPersons" placeholder="— (général)" value="' + (chipFilter !== "all" ? esc(chipFilter) : "") + '"><datalist id="dlPersons">' + opts(persons) + "</datalist>" +
+    '<div class="hint" id="mBalHint"></div>' +
+    '<datalist id="dlUnits">' + opts(units) + "</datalist>" +
     '<div id="mLines"></div>' +
     '<button class="btn secondary" id="mAddLine" style="margin-bottom:12px">＋ Autre devise</button>' +
     '<label id="mMoneyLbl">Argent dépensé (€, optionnel)</label><input class="field" id="mMoney" inputmode="decimal" placeholder="0,00">' +
@@ -928,6 +929,15 @@ function chipForm() {
   );
   let sign = 1;
   const moneyLbl = () => { $("mMoneyLbl").textContent = sign > 0 ? "Argent dépensé (€, optionnel)" : "Argent encaissé (€, optionnel)"; };
+  const updBalHint = () => {
+    const person = $("mPerson").value.trim() || "—";
+    const byUnit = new Map();
+    for (const c of DATA.chips) if (c.person === person) byUnit.set(c.unit, (byUnit.get(c.unit) || 0) + c.delta);
+    const bits = [...byUnit.entries()].filter(([, v]) => v !== 0).map(([u, v]) => fmt(Math.abs(v), 0) + " " + u);
+    $("mBalHint").textContent = "Solde " + (person === "—" ? "général" : "de " + person) + " : " + (bits.length ? bits.join(" · ") : "0 (rien encore)") + (sign < 0 ? " — le retrait est déduit de ce solde." : "");
+  };
+  updBalHint();
+  $("mPerson").addEventListener("input", updBalHint);
   const addLine = () => {
     const div = document.createElement("div");
     div.className = "mline";
@@ -936,8 +946,8 @@ function chipForm() {
   };
   addLine();
   $("mAddLine").addEventListener("click", addLine);
-  $("segAdd").addEventListener("click", () => { sign = 1; $("segAdd").classList.add("active"); $("segRemove").classList.remove("active"); moneyLbl(); });
-  $("segRemove").addEventListener("click", () => { sign = -1; $("segRemove").classList.add("active"); $("segAdd").classList.remove("active"); moneyLbl(); });
+  $("segAdd").addEventListener("click", () => { sign = 1; $("segAdd").classList.add("active"); $("segRemove").classList.remove("active"); moneyLbl(); updBalHint(); $("mTitle").textContent = "Ajouter des chips"; });
+  $("segRemove").addEventListener("click", () => { sign = -1; $("segRemove").classList.add("active"); $("segAdd").classList.remove("active"); moneyLbl(); updBalHint(); $("mTitle").textContent = "Retirer des chips"; });
   $("mCancel").addEventListener("click", closeModal);
   $("mSave").addEventListener("click", async () => {
     const lines = [...$("mLines").children].map((d) => ({
@@ -948,7 +958,7 @@ function chipForm() {
     const person = $("mPerson").value.trim() || "—";
     for (const l of lines) {
       const total = DATA.chips.filter((c) => c.unit === l.unit && c.person === person).reduce((s, c) => s + c.delta, 0);
-      if (sign < 0 && total - l.qty < 0) return alert("Impossible : " + (person === "—" ? "le solde général" : person) + " n'a que " + fmt(total, 0) + " " + l.unit + ".");
+      if (sign < 0 && total - l.qty < 0) return alert("Impossible : " + (person === "—" ? "le solde général" : person) + " n'a que " + fmt(Math.max(total, 0), 0) + " " + l.unit + ".\nVérifiez le champ Personne : le retrait est déduit du solde de cette personne.");
     }
     const money = parseAmount($("mMoney").value);
     const note = $("mNote").value.trim();
